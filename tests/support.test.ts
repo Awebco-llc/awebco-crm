@@ -309,6 +309,25 @@ test("client projection preserves billing dates and hides internal notes, hours,
   assert.equal(JSON.stringify(detail).includes("Private billing"), false);
   assert.equal(db.records.get(`tickets/${ticketId}`)!.deadline, "2026-10-24");
 });
+test("portal ticket company lookup only identifies the company of a shared root ticket", async () => {
+  const lookup = (id: string, auth: string | null = token) =>
+    handlers().ticketCompany(request("/api/portal/tickets/" + id + "/company", "GET", undefined, auth), {
+      params: Promise.resolve({ ticketId: id }),
+    });
+  assert.equal((await lookup(ticketId, null)).status, 401);
+  const original = structuredClone(db.records.get("tickets/" + ticketId));
+  const result = await lookup(ticketId);
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), { company_id: company });
+  assert.deepEqual(db.records.get("tickets/" + ticketId), original);
+
+  db.records.set("tickets/internal", ticket({ supportVisibility: "internal" }));
+  db.records.set("tickets/subtask", ticket({ parentId: ticketId }));
+  db.records.set("tickets/seo", ticket({ workspace: "SEO" }));
+  db.records.set("tickets/orphan", ticket({ companyId: "missing-company" }));
+  for (const id of ["internal", "subtask", "seo", "orphan", "missing", "invalid.id"])
+    assert.equal((await lookup(id)).status, 404, id);
+});
 test("company and ticket ownership are enforced for detail, reply and attachment download", async () => {
   await assert.rejects(() => service.detail(ticketId, "company-b"), {
     status: 404,

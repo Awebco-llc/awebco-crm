@@ -185,6 +185,9 @@ export function createSupportHandlers(
     list: route("portal", async (_r, service, p) =>
       service.list(p.resourceId!),
     ),
+    ticketCompany: route("portal", async (_r, service, p) =>
+      service.companyForTicket(p.ticketId!),
+    ),
     detail: route("portal", async (_r, service, p) =>
       service.detail(p.ticketId!, p.resourceId!),
     ),

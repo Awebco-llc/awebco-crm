@@ -39,6 +39,8 @@ Focused checks: `node --import tsx --test tests/support.test.ts`, TypeScript, fo
 
 ## Email presentation
 
+For an emailed ticket link without a Portal account ID, `GET /api/portal/tickets/:ticketId/company` returns only the CRM company ID for a shared support ticket. Use the existing Support API credential. The Portal checks the company against the signed-in viewer's active mappings before returning an account, and the normal tenant-scoped route checks ticket access again when loading the conversation.
+
 Support sends as `Awebco Support <tickets@awebco.com>`, using the address from the existing public ticket form. The `MAILGUN_DOMAIN` relay and original bare signed Reply-To address keep replies connected to the ticket. The generic CRM `MAILGUN_FROM_EMAIL` setting remains unchanged for other CRM emails. The email heading is text, so branding adds no image attachment or external image request. The established delivery path is retained without additional automatic-message headers; incoming automated replies are already ignored by the receiver. HTML and plain-text versions share one ticket action. Production links always use the production Portal and omit a stored account ID; the authenticated Portal resolves the current account mapping. Preview delivery stays restricted to its agreed test inbox.
 
 Incoming email now retains Mailgun's `body-plain`, all `body-html` and `stripped-html` parts, `stripped-text`, `stripped-signature`, and the CID map in `email_original`, alongside Message-ID and private files. Previously only the stripped reply, sender name, Message-ID, inline file IDs and files were saved; omitted historical bodies cannot be recovered retroactively. Older emails explicitly say that only the previously saved text is available.

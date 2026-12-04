@@ -251,6 +251,14 @@ export class SupportService {
     if (!doc.exists) throw new SupportError(404, "Company not found.");
     return doc.data()!;
   }
+  async companyForTicket(ticketId: string) {
+    if (!supportId(ticketId)) throw new SupportError(404, "Ticket not found.");
+    const ticket = (await this.db.collection("tickets").doc(ticketId).get()).data();
+    if (!ticket || !supportId(ticket.companyId) || !shareSupportTicket(ticket))
+      throw new SupportError(404, "Ticket not found.");
+    await this.company(ticket.companyId);
+    return { company_id: ticket.companyId };
+  }
   async ticket(ticketId: string, companyId?: string, shared = true) {
     if (!supportId(ticketId)) throw new SupportError(404, "Ticket not found.");
     const doc = await this.db.collection("tickets").doc(ticketId).get();
