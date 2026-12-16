@@ -12,6 +12,9 @@ const BUILD_ITEMS = [
   { label: 'Categories', price: 500 },
 ];
 
+const ECOMMERCE_STORE = { label: 'E-commerce store', price: 2500 };
+const PRODUCTS = { label: 'Products', price: 250 };
+
 const ADD_ONS = [
   { label: 'Media package', price: 1000 },
   { label: 'Search function', price: 500 },
@@ -19,12 +22,10 @@ const ADD_ONS = [
   { label: 'Directory listings', price: 2000 },
   { label: 'Members area', price: 2500 },
   { label: 'Social media feed', price: 500 },
-  { label: 'E-commerce store', price: 2500 },
+  ECOMMERCE_STORE,
   { label: 'CRM integration', price: 500 },
 ];
 
-const PRODUCTS = { label: 'Products', price: 250 };
-const QUANTITY_ITEMS = [...BUILD_ITEMS, PRODUCTS];
 const formatPrice = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',
@@ -65,7 +66,9 @@ export default function WebsiteCalculatorView() {
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [selectedAddOns, setSelectedAddOns] = useState<string[]>([]);
 
-  const quantityLines = QUANTITY_ITEMS.map(({ label, price }) => {
+  const hasEcommerceStore = selectedAddOns.includes(ECOMMERCE_STORE.label);
+  const quantityItems = hasEcommerceStore ? [...BUILD_ITEMS, PRODUCTS] : BUILD_ITEMS;
+  const quantityLines = quantityItems.map(({ label, price }) => {
     const quantity = Number(quantities[label] ?? 0);
     return { label, quantity, price: quantity * price };
   }).filter(({ quantity }) => quantity > 0);
@@ -94,7 +97,7 @@ export default function WebsiteCalculatorView() {
         </header>
 
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(17rem,21rem)]">
-          <div className="grid gap-5">
+          <div className="@container grid gap-5">
             <section aria-labelledby="website-build-heading" className="rounded-lg border border-[#E2E4E9] bg-white px-5 py-4 shadow-sm">
               <h2 id="website-build-heading" className="text-base font-semibold text-[#1C1F23]">Website build</h2>
               <div className="mt-2 divide-y divide-[#E2E4E9]">
@@ -113,9 +116,9 @@ export default function WebsiteCalculatorView() {
               </div>
             </section>
 
-            <section aria-labelledby="website-add-ons-heading" className="rounded-lg border border-[#E2E4E9] bg-white px-5 py-4 shadow-sm">
+            <section aria-labelledby="website-add-ons-heading" className="rounded-lg border border-[#E2E4E9] bg-white px-5 py-4 shadow-sm @min-[32rem]:w-1/2">
               <h2 id="website-add-ons-heading" className="text-base font-semibold text-[#1C1F23]">Add-ons</h2>
-              <div className="mt-3 grid gap-2 xl:grid-cols-2">
+              <div className="mt-3 grid gap-2">
                 {ADD_ONS.map(({ label, price }) => (
                   <label key={label} className="flex cursor-pointer items-center gap-3 rounded-md border border-[#E2E4E9] px-3 py-3 text-sm hover:bg-[#F9FAFB] has-checked:border-[#9DC4FF] has-checked:bg-[#F0F6FF]">
                     <input
@@ -131,13 +134,15 @@ export default function WebsiteCalculatorView() {
                   </label>
                 ))}
               </div>
-              <div className="mt-3 border-t border-[#E2E4E9]">
-                <QuantityField
-                  {...PRODUCTS}
-                  value={quantities[PRODUCTS.label] ?? '0'}
-                  onChange={value => setQuantities(current => ({ ...current, [PRODUCTS.label]: value }))}
-                />
-              </div>
+              {hasEcommerceStore && (
+                <div className="mt-3 border-t border-[#E2E4E9]">
+                  <QuantityField
+                    {...PRODUCTS}
+                    value={quantities[PRODUCTS.label] ?? '0'}
+                    onChange={value => setQuantities(current => ({ ...current, [PRODUCTS.label]: value }))}
+                  />
+                </div>
+              )}
             </section>
           </div>
 
