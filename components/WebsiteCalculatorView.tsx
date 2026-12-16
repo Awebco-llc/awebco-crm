@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState, type FormEvent } from 'react';
-import { RotateCcw, X } from 'lucide-react';
+import { Download, RotateCcw, X } from 'lucide-react';
 
 const BASE_BUILD_PRICE = 1500;
 const MONTHLY_CARE_PRICE = 99;
@@ -47,10 +47,11 @@ type PricedItem = {
   price: number;
 };
 
-type CustomItem = {
+type EstimateItem = {
   id: string;
   label: string;
   priceInCents: number;
+  quantity?: number;
 };
 
 function QuantityField({ label, price, value, onChange }: PricedItem & {
@@ -84,22 +85,55 @@ function QuantityField({ label, price, value, onChange }: PricedItem & {
 export default function WebsiteCalculatorView() {
   const [quantities, setQuantities] = useState<Record<string, string>>(DEFAULT_QUANTITIES);
   const [selectedAddOns, setSelectedAddOns] = useState<string[]>([]);
-  const [customItems, setCustomItems] = useState<CustomItem[]>([]);
+  const [customItems, setCustomItems] = useState<EstimateItem[]>([]);
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState(false);
   const customItemForm = useRef<HTMLFormElement>(null);
 
   const hasEcommerceStore = selectedAddOns.includes(ECOMMERCE_STORE.label);
   const quantityItems = hasEcommerceStore ? [...BUILD_ITEMS, ...ECOMMERCE_QUANTITY_ITEMS] : BUILD_ITEMS;
-  const quantityLines = quantityItems.map(({ label, price }) => {
-    const quantity = Number(quantities[label] ?? 0);
-    return { label, quantity, price: quantity * price };
-  }).filter(({ quantity }) => quantity > 0);
-  const addOnLines = ADD_ONS.filter(({ label }) => selectedAddOns.includes(label));
-  const buildTotal = [...quantityLines, ...addOnLines].reduce(
-    (total, { price }) => total + price,
-    BASE_BUILD_PRICE,
-  );
-  const customTotalInCents = customItems.reduce((total, { priceInCents }) => total + priceInCents, 0);
-  const oneTimeTotal = buildTotal + customTotalInCents / 100;
+  const estimateItems: EstimateItem[] = [
+    { id: 'base', label: 'Base website build', priceInCents: BASE_BUILD_PRICE * 100 },
+    ...quantityItems.map(({ label, price }) => ({
+      id: label,
+      label,
+      quantity: Number(quantities[label] ?? 0),
+      priceInCents: price * 100,
+    })).filter(({ quantity }) => quantity > 0),
+    ...ADD_ONS.filter(({ label }) => selectedAddOns.includes(label)).map(({ label, price }) => ({
+      id: label,
+      label,
+      priceInCents: price * 100,
+    })),
+    ...customItems,
+  ];
+  const estimateLines = estimateItems.map(item => ({
+    ...item,
+    amountInCents: item.priceInCents * (item.quantity ?? 1),
+  }));
+  const oneTimeTotal = estimateLines.reduce((total, { amountInCents }) => total + amountInCents, 0) / 100;
+
+  async function handleDownload() {
+    setIsDownloading(true);
+    setDownloadError(false);
+    try {
+      const { downloadWebsiteEstimate } = await import('@/lib/websiteEstimatePdf');
+      await downloadWebsiteEstimate({
+        items: estimateLines.map(({ label, quantity, priceInCents, amountInCents }) => ({
+          label,
+          quantity: (quantity ?? 1).toLocaleString('en-US'),
+          unitPrice: formatPrice(priceInCents / 100),
+          amount: formatPrice(amountInCents / 100),
+        })),
+        oneTimeTotal: formatPrice(oneTimeTotal),
+        monthlyCarePrice: formatPrice(MONTHLY_CARE_PRICE),
+      });
+    } catch {
+      setDownloadError(true);
+    } finally {
+      setIsDownloading(false);
+    }
+  }
 
   function addCustomItem(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -136,6 +170,7 @@ export default function WebsiteCalculatorView() {
               setQuantities(DEFAULT_QUANTITIES);
               setSelectedAddOns([]);
               setCustomItems([]);
+              setDownloadError(false);
               customItemForm.current?.reset();
             }}
             className="inline-flex items-center gap-2 rounded-md border border-[#D6DBE3] bg-white px-3 py-2 text-sm font-semibold text-[#344054] hover:bg-[#F0F2F5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1061E3]"
@@ -228,26 +263,10 @@ export default function WebsiteCalculatorView() {
               </output>
             </div>
             <dl className="grid gap-3 p-5 text-sm">
-              <div className="flex justify-between gap-3 text-[#344054]">
-                <dt>Base website build</dt>
-                <dd className="shrink-0 tabular-nums">{formatPrice(BASE_BUILD_PRICE)}</dd>
-              </div>
-              {quantityLines.map(({ label, price, quantity }) => (
-                <div key={label} className="flex justify-between gap-3 text-[#344054]">
-                  <dt>{label} × {quantity}</dt>
-                  <dd className="shrink-0 tabular-nums">{formatPrice(price)}</dd>
-                </div>
-              ))}
-              {addOnLines.map(({ label, price }) => (
-                <div key={label} className="flex justify-between gap-3 text-[#344054]">
-                  <dt>{label}</dt>
-                  <dd className="shrink-0 tabular-nums">{formatPrice(price)}</dd>
-                </div>
-              ))}
-              {customItems.map(({ id, label, priceInCents }) => (
+              {estimateLines.map(({ id, label, quantity, amountInCents }) => (
                 <div key={id} className="flex justify-between gap-3 text-[#344054]">
-                  <dt className="min-w-0 break-words">{label}</dt>
-                  <dd className="shrink-0 tabular-nums">{formatPrice(priceInCents / 100)}</dd>
+                  <dt className="min-w-0 break-words">{label}{quantity && ` × ${quantity}`}</dt>
+                  <dd className="shrink-0 tabular-nums">{formatPrice(amountInCents / 100)}</dd>
                 </div>
               ))}
               <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-[#E2E4E9] pt-4 text-[#1C1F23]">
@@ -257,6 +276,18 @@ export default function WebsiteCalculatorView() {
                 </dd>
               </div>
             </dl>
+            <div className="px-5 pb-5">
+              <button
+                type="button"
+                onClick={handleDownload}
+                disabled={isDownloading}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-[#1061E3] px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1061E3] disabled:opacity-60"
+              >
+                <Download aria-hidden="true" className="size-4" />
+                {isDownloading ? 'Preparing PDF…' : 'Download estimate'}
+              </button>
+              {downloadError && <p role="alert" className="mt-2 text-sm text-[#B42318]">The PDF download failed. Please try again.</p>}
+            </div>
           </section>
         </div>
       </div>
