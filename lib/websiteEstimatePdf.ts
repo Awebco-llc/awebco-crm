@@ -102,7 +102,7 @@ export async function downloadWebsiteEstimate({ items, oneTimeTotal, monthlyCare
           {
             ul: [
               'Domain name, shared hosting, and an SSL certificate',
-              'Daily backups and restores, uptime monitoring, and security scans',
+              'Daily backups with restoration when needed, uptime monitoring, and security scans',
               'WordPress CMS and website editor, platform and plugin updates, and premium plugin licenses',
               'Security, bug, and technical fixes with priority support tickets',
               'Form tracking and monthly reporting',
