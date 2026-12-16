@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { 
   Search, Plus, ChevronDown, ChevronUp, ChevronsUpDown, X, Mail, GripVertical, Bell,
-  Users, Building2, Handshake, Package, Globe, Palette,
+  Users, Building2, Handshake, Package, Calculator, Globe, Palette,
   LineChart, MapPin, MousePointerClick, Share2, Ticket as TicketIcon, Settings as SettingsIcon, LayoutList,
   FolderOpen, UserCircle, Receipt, LogOut, MessageSquare, Pencil, Trash2, Upload, Menu, Rocket, Download, Copy, Check
 } from 'lucide-react';
@@ -16,6 +16,7 @@ import CompaniesView from '@/components/CompaniesView';
 import DealsView from '@/components/DealsView';
 import ProposalsView from '@/components/ProposalsView';
 import ProductsServicesView from '@/components/ProductsServicesView';
+import WebsiteCalculatorView from '@/components/WebsiteCalculatorView';
 import EmailModal from '@/components/EmailModal';
 import MyTasksView from '@/components/MyTasksView';
 import ProfileView from '@/components/ProfileView';
@@ -62,6 +63,7 @@ const NAV_ITEMS_CRM = [
   { name: 'Deals / Sales', icon: Handshake },
   { name: 'Proposals', icon: Receipt },
   { name: 'Price Catalog', icon: Package },
+  { name: 'Website Calculator', icon: Calculator },
   { name: 'Files', icon: FolderOpen }
 ];
 const CRM_NAV_NAMES = NAV_ITEMS_CRM.map(item => item.name);
@@ -739,10 +741,10 @@ export default function Page() {
       if (navParam) {
         const decodedNav = decodeURIComponent(navParam);
         const allNavs = [
-          'My Tasks', 'Inbox', 'Contacts', 'Companies', 'Deals / Sales', 
-          'Proposals', 'Price Catalog', 'Files', 'Awebco', 'Support Tickets', 'Websites', 
-          'Design & Print', 'SEO', 'Local Listings', 'Google Ads', 'Social Media', 'Email Marketing',
-          'Settings', 'Profile'
+          ...NAV_ITEMS_MAIN.map(item => item.name),
+          ...CRM_NAV_NAMES,
+          ...WORKSPACE_NAV_NAMES,
+          ...NAV_ITEMS_SETTINGS.map(item => item.name),
         ];
         if (allNavs.includes(decodedNav)) {
           setTimeout(() => {
@@ -2121,6 +2123,8 @@ export default function Page() {
           />
         ) : canAccessCRM && activeContentNav === 'Price Catalog' ? (
           <ProductsServicesView products={products} setProducts={setProducts} proposals={proposals} />
+        ) : canAccessCRM && activeContentNav === 'Website Calculator' ? (
+          <WebsiteCalculatorView />
         ) : canAccessCRM && activeContentNav === 'Files' ? (
           <FilesView currentUserId={currentTeamMember?.id} />
         ) : activeContentNav === 'Profile' ? (
