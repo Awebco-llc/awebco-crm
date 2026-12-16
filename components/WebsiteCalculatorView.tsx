@@ -5,12 +5,11 @@ import { Download, RotateCcw, X } from 'lucide-react';
 
 const BASE_BUILD_PRICE = 1500;
 const MONTHLY_CARE_PRICE = 99;
-const CATEGORY_PRICE = 500;
 
 const BUILD_ITEMS = [
   { label: 'Pages', price: 500, defaultQuantity: '5' },
   { label: 'Contact forms', price: 250, defaultQuantity: '1' },
-  { label: 'Categories', price: CATEGORY_PRICE, defaultQuantity: '0' },
+  { label: 'Categories', price: 500, defaultQuantity: '0' },
 ];
 
 const DEFAULT_QUANTITIES = Object.fromEntries(
@@ -20,7 +19,7 @@ const DEFAULT_QUANTITIES = Object.fromEntries(
 const ECOMMERCE_STORE = { label: 'E-commerce store', price: 2500 };
 const ECOMMERCE_QUANTITY_ITEMS = [
   { label: 'Products', price: 250 },
-  { label: 'Product categories', price: CATEGORY_PRICE },
+  { label: 'Product categories', price: 250 },
 ];
 
 const ADD_ONS = [
