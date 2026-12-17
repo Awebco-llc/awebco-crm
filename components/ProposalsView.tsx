@@ -7,6 +7,7 @@ import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities';
 import { Company, Contact, TeamMember, ProductService, Proposal, ProposalItem, Deal } from './Shared';
 import { createProposal, updateProposal, deleteProposal, updateDeal } from '@/lib/crmStore';
+import { formatWebsitePrice, WEBSITE_ADD_ONS, type WebsiteAddOn } from '@/lib/websitePricing';
 
 function parseCatalogPrice(value: string): number | null {
   const amount = value.replace(/[$,\s]/g, '');
@@ -32,12 +33,14 @@ function calculateSubtotal(items: ProposalItem[]) {
 }
 
 type ProposalItemFields = Omit<ProposalItem, 'id'>;
+type ProposalDraft = Pick<Proposal, 'title' | 'notes' | 'template'> & { items: ProposalItemFields[] };
 
 const BLANK_PROPOSAL_ITEM: ProposalItemFields = { name: '', description: '', quantity: 1, price: 0 };
-const BLANK_PROPOSAL = { title: 'New Proposal', items: [BLANK_PROPOSAL_ITEM], notes: '' };
+const BLANK_PROPOSAL: ProposalDraft = { title: 'New Proposal', items: [BLANK_PROPOSAL_ITEM], notes: '' };
+const WEBSITE_PROPOSAL_TITLE = 'Website Proposal';
 const WEBSITE_PROPOSAL_CATALOG_ITEMS = [
   { name: 'CMS Website Design & Development', quantity: 1 },
-  { name: 'Pages', quantity: 5 },
+  { name: 'Pages', quantity: 1 },
   { name: 'Contact Forms', quantity: 1 },
 ];
 const WEBSITE_PROPOSAL_NOTES = 'Care Plan: $69/mo (starts after launch, billed on the 1st)';
@@ -48,14 +51,20 @@ function catalogDescriptionText(description: string) {
   return template.content.textContent?.trim() ?? '';
 }
 
-function normalizeProposalItemIds(proposal: Proposal): Proposal {
+function prepareProposalForEditing(proposal: Proposal): Proposal {
   const usedIds = new Set<string>();
   const items = proposal.items.map(item => {
     const id = item.id && !usedIds.has(item.id) ? item.id : crypto.randomUUID();
     usedIds.add(id);
     return id === item.id ? item : { ...item, id };
   });
-  return { ...proposal, items };
+  const itemNames = new Set(items.map(item => item.name?.trim().toLowerCase()));
+  const isWebsiteProposal = proposal.template === 'website'
+    || proposal.title.trim().toLowerCase() === WEBSITE_PROPOSAL_TITLE.toLowerCase()
+    || proposal.notes?.includes(WEBSITE_PROPOSAL_NOTES)
+    || WEBSITE_PROPOSAL_CATALOG_ITEMS.every(({ name }) => itemNames.has(name.toLowerCase()));
+
+  return isWebsiteProposal ? { ...proposal, items, template: 'website' } : { ...proposal, items };
 }
 
 function SortableProposalItemRow({ item, onUpdate, onDuplicate, onRemove }: {
@@ -98,7 +107,7 @@ function SortableProposalItemRow({ item, onUpdate, onDuplicate, onRemove }: {
           value={item.description}
           onChange={event => onUpdate(item.id, { description: event.target.value })}
           placeholder="Description (optional)"
-          className="w-full text-xs text-[#8E9299] bg-transparent border-none outline-none focus:ring-1 focus:ring-[#1061E3] rounded px-1 -ml-1 resize-y"
+          className={`w-full text-xs text-[#8E9299] bg-transparent border-none outline-none focus:ring-1 focus:ring-[#1061E3] rounded px-1 -ml-1 resize-y ${item.description ? 'print:resize-none' : 'print:hidden'}`}
           rows={2}
         />
       </td>
@@ -188,7 +197,7 @@ export default function ProposalsView({
     if (openRowId) {
       const propToOpen = proposals.find(p => p.id === openRowId);
       if (propToOpen) {
-        setCurrentDoc(normalizeProposalItemIds(propToOpen));
+        setCurrentDoc(prepareProposalForEditing(propToOpen));
         setActiveView('edit');
       }
     }
@@ -277,20 +286,19 @@ export default function ProposalsView({
     });
   }, [proposals, searchQuery, companies, sortConfig]);
 
-  const handleCreateNew = ({ title, items, notes } = BLANK_PROPOSAL) => {
+  const handleCreateNew = (draft = BLANK_PROPOSAL) => {
     const companyId = companies[0]?.id || '';
     setWebsiteProposalError('');
     setCurrentDoc({
+      ...draft,
       id: Date.now().toString(),
-      title,
       companyId,
       contactId: contacts.find(contact => contact.companyId === companyId)?.id || '',
       dealId: deals.find(deal => deal.companyId === companyId)?.id ?? '',
       date: new Date().toISOString().split('T')[0],
       validUntil: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-      items: items.map(item => ({ ...item, id: crypto.randomUUID() })),
+      items: draft.items.map(item => ({ ...item, id: crypto.randomUUID() })),
       status: 'Draft',
-      notes,
       clientPrintedName: '',
       signatureName: '',
       signatureDate: new Date().toISOString().split('T')[0],
@@ -320,7 +328,7 @@ export default function ProposalsView({
       items.push({ name: product.name, description: catalogDescriptionText(product.description || ''), quantity, price });
     }
 
-    handleCreateNew({ title: 'Website Proposal', items, notes: WEBSITE_PROPOSAL_NOTES });
+    handleCreateNew({ title: WEBSITE_PROPOSAL_TITLE, template: 'website', items, notes: WEBSITE_PROPOSAL_NOTES });
   };
 
   const handleSave = async () => {
@@ -372,7 +380,17 @@ export default function ProposalsView({
 
   const addItem = (fields: ProposalItemFields) => {
     const item = { ...fields, id: crypto.randomUUID() };
-    updateItems(items => [...items, item]);
+    updateItems(items => item.websiteAddOnId && items.some(row => row.websiteAddOnId === item.websiteAddOnId)
+      ? items
+      : [...items, item]);
+  };
+
+  const toggleWebsiteAddOn = (addOn: WebsiteAddOn, checked: boolean) => {
+    if (checked) {
+      addItem({ name: addOn.label, description: '', quantity: 1, price: addOn.price, websiteAddOnId: addOn.id });
+    } else {
+      updateItems(items => items.filter(item => item.websiteAddOnId !== addOn.id));
+    }
   };
 
   const updateItem = (id: string, fields: Partial<ProposalItemFields>) => {
@@ -381,7 +399,12 @@ export default function ProposalsView({
 
   const duplicateItem = (id: string) => {
     const copyId = crypto.randomUUID();
-    updateItems(items => items.flatMap(item => item.id === id ? [item, { ...item, id: copyId }] : [item]));
+    updateItems(items => items.flatMap(item => {
+      if (item.id !== id) return [item];
+      const copy = { ...item, id: copyId };
+      delete copy.websiteAddOnId;
+      return [item, copy];
+    }));
   };
 
   const removeItem = (id: string) => {
@@ -400,11 +423,12 @@ export default function ProposalsView({
 
   if (activeView === 'edit' && currentDoc) {
     const subtotal = calculateSubtotal(currentDoc.items);
+    const isWebsiteProposal = currentDoc.template === 'website';
     const availableDeals = deals.filter(deal => deal.companyId === currentDoc.companyId);
     const todayString = new Date().toISOString().split('T')[0];
     
     return (
-      <div className="proposal-print-root flex-grow flex flex-col overflow-hidden absolute inset-0 bg-gray-50 z-10 print:bg-white print:block print:static print:h-auto print:overflow-visible">
+      <div className="proposal-print-root @container flex-grow flex flex-col overflow-hidden absolute inset-0 bg-gray-50 z-10 print:[container-type:normal] print:bg-white print:block print:static print:h-auto print:overflow-visible">
         {/* Editor Top Bar - Hidden when printing */}
         <div className="min-h-16 md:h-16 bg-white border-b border-[#E2E4E9] flex flex-col sm:flex-row items-stretch sm:items-center justify-between p-4 md:px-6 gap-3 shrink-0 print:hidden">
           <button 
@@ -439,8 +463,8 @@ export default function ProposalsView({
         </div>
 
         {/* Invoice Form Area */}
-        <div className="flex-grow overflow-y-auto p-4 md:p-8 flex justify-center items-start print:p-0 print:overflow-visible print:block">
-          <div className="w-full max-w-4xl bg-white rounded-lg shadow-sm border border-[#E2E4E9] p-4 md:p-8 print:shadow-none print:border-none print:p-0">
+        <div className={`flex min-h-0 flex-grow gap-5 overflow-y-auto p-4 md:p-8 print:block print:overflow-visible print:p-0 ${isWebsiteProposal ? 'flex-col items-center @min-[50rem]:flex-row @min-[50rem]:items-start @min-[50rem]:justify-center' : 'items-start justify-center'}`}>
+          <div className="w-full min-w-0 max-w-4xl bg-white rounded-lg shadow-sm border border-[#E2E4E9] p-4 md:p-8 print:shadow-none print:border-none print:p-0">
             {/* Header section */}
             <div className="flex flex-col md:flex-row justify-between items-stretch md:items-start gap-6 mb-8 border-b border-[#E2E4E9] pb-8 print:border-b-2 print:border-gray-300 print:flex-row print:gap-0">
               <div className="w-full md:w-1/2 md:pr-4 print:w-1/2">
@@ -681,6 +705,25 @@ export default function ProposalsView({
               </div>
             </div>
           </div>
+          {isWebsiteProposal && (
+            <aside aria-labelledby="proposal-add-ons-heading" className="order-first w-full max-w-4xl shrink-0 rounded-lg border border-[#E2E4E9] bg-white p-4 shadow-sm @min-[50rem]:sticky @min-[50rem]:top-0 @min-[50rem]:order-none @min-[50rem]:w-64 print:hidden">
+              <h2 id="proposal-add-ons-heading" className="text-base font-semibold text-[#1C1F23]">Add-ons</h2>
+              <div className="mt-3 grid gap-2 @min-[38rem]:grid-cols-2 @min-[50rem]:grid-cols-1">
+                {WEBSITE_ADD_ONS.map(addOn => (
+                  <label key={addOn.id} className="flex cursor-pointer items-center gap-2 rounded-md border border-[#E2E4E9] px-2.5 py-2.5 text-sm hover:bg-gray-50 has-checked:border-[#9DC4FF] has-checked:bg-[#F0F6FF]">
+                    <input
+                      type="checkbox"
+                      checked={currentDoc.items.some(item => item.websiteAddOnId === addOn.id)}
+                      onChange={event => toggleWebsiteAddOn(addOn, event.target.checked)}
+                      className="size-4 shrink-0 accent-[#1061E3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1061E3]"
+                    />
+                    <span className="min-w-0 flex-1 font-medium text-[#1C1F23]">{addOn.label}</span>
+                    <span className="shrink-0 tabular-nums text-[#586171]">{formatWebsitePrice(addOn.price)}</span>
+                  </label>
+                ))}
+              </div>
+            </aside>
+          )}
         </div>
       </div>
     );
@@ -790,7 +833,7 @@ export default function ProposalsView({
                       key={proposal.id} 
                       className="border-b border-[#F0F2F5] hover:bg-gray-50 cursor-pointer transition-colors"
                       onClick={() => {
-                        setCurrentDoc(normalizeProposalItemIds(proposal));
+                        setCurrentDoc(prepareProposalForEditing(proposal));
                         setActiveView('edit');
                       }}
                     >

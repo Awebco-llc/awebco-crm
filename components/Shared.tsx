@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import type { WebsiteAddOn } from '@/lib/websitePricing';
 
 export type Status = 'Lead' | 'Active';
 
@@ -92,11 +93,13 @@ export interface ProposalItem {
   description: string;
   quantity: number;
   price: number;
+  websiteAddOnId?: WebsiteAddOn['id'];
 }
 
 export interface Proposal {
   id: string;
   title: string;
+  template?: 'website';
   companyId: string;
   contactId: string;
   dealId?: string;

@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FormEvent } from 'react';
 import { Download, RotateCcw, X } from 'lucide-react';
+import { formatWebsitePrice as formatPrice, WEBSITE_ADD_ONS, WEBSITE_ECOMMERCE_STORE } from '@/lib/websitePricing';
 
 const BASE_BUILD_PRICE = 1500;
 const MONTHLY_CARE_PRICE = 99;
@@ -16,30 +17,10 @@ const DEFAULT_QUANTITIES = Object.fromEntries(
   BUILD_ITEMS.map(({ label, defaultQuantity }) => [label, defaultQuantity]),
 );
 
-const ECOMMERCE_STORE = { label: 'E-commerce store', price: 2500 };
 const ECOMMERCE_QUANTITY_ITEMS = [
   { label: 'Products', price: 250 },
   { label: 'Product categories', price: 250 },
 ];
-
-const ADD_ONS = [
-  { label: 'Media package', price: 1000 },
-  { label: 'Search function', price: 500 },
-  { label: 'Payment integration', price: 500 },
-  { label: 'Directory listings', price: 2000 },
-  { label: 'Members area', price: 2500 },
-  { label: 'Social media feed', price: 500 },
-  ECOMMERCE_STORE,
-  { label: 'CRM integration', price: 500 },
-  { label: 'ADA compliance', price: 2500 },
-  { label: 'ADA tools', price: 250 },
-];
-
-const formatPrice = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  trailingZeroDisplay: 'stripIfInteger',
-}).format;
 
 type PricedItem = {
   label: string;
@@ -89,7 +70,7 @@ export default function WebsiteCalculatorView() {
   const [downloadError, setDownloadError] = useState(false);
   const customItemForm = useRef<HTMLFormElement>(null);
 
-  const hasEcommerceStore = selectedAddOns.includes(ECOMMERCE_STORE.label);
+  const hasEcommerceStore = selectedAddOns.includes(WEBSITE_ECOMMERCE_STORE.label);
   const quantityItems = hasEcommerceStore ? [...BUILD_ITEMS, ...ECOMMERCE_QUANTITY_ITEMS] : BUILD_ITEMS;
   const estimateItems: EstimateItem[] = [
     { id: 'base', label: 'Base website build', priceInCents: BASE_BUILD_PRICE * 100 },
@@ -99,7 +80,7 @@ export default function WebsiteCalculatorView() {
       quantity: Number(quantities[label] ?? 0),
       priceInCents: price * 100,
     })).filter(({ quantity }) => quantity > 0),
-    ...ADD_ONS.filter(({ label }) => selectedAddOns.includes(label)).map(({ label, price }) => ({
+    ...WEBSITE_ADD_ONS.filter(({ label }) => selectedAddOns.includes(label)).map(({ label, price }) => ({
       id: label,
       label,
       priceInCents: price * 100,
@@ -195,7 +176,7 @@ export default function WebsiteCalculatorView() {
             <section aria-labelledby="website-add-ons-heading" className="@container rounded-lg border border-[#E2E4E9] bg-white px-5 py-4 shadow-sm">
               <h2 id="website-add-ons-heading" className="text-base font-semibold text-[#1C1F23]">Add-ons</h2>
               <div className="mt-3 grid grid-cols-2 gap-2">
-                {ADD_ONS.map(({ label, price }) => (
+                {WEBSITE_ADD_ONS.map(({ label, price }) => (
                   <label key={label} className="grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 gap-y-1 rounded-md border border-[#E2E4E9] px-2 py-3 text-sm hover:bg-[#F9FAFB] has-checked:border-[#9DC4FF] has-checked:bg-[#F0F6FF] @min-[32rem]:grid-cols-[auto_minmax(0,1fr)_auto] @min-[32rem]:items-center @min-[32rem]:px-3">
                     <input
                       type="checkbox"
