@@ -1,7 +1,10 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { Search, Plus, FileText, Download, Mail, Trash2, ArrowLeft, ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react';
+import { Search, Plus, FileText, Download, Mail, Trash2, ArrowLeft, ChevronUp, ChevronDown, ChevronsUpDown, Copy, GripVertical } from 'lucide-react';
+import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import { Company, Contact, TeamMember, ProductService, Proposal, ProposalItem, Deal } from './Shared';
 import { createProposal, updateProposal, deleteProposal, updateDeal } from '@/lib/crmStore';
 
@@ -22,6 +25,114 @@ function formatCatalogPrice(value: string) {
 
 function calculateSubtotal(items: ProposalItem[]) {
   return items.reduce((sum, item) => sum + (item.quantity * item.price), 0);
+}
+
+type ProposalItemFields = Omit<ProposalItem, 'id'>;
+
+const BLANK_PROPOSAL_ITEM: ProposalItemFields = { name: '', description: '', quantity: 1, price: 0 };
+
+function normalizeProposalItemIds(proposal: Proposal): Proposal {
+  const usedIds = new Set<string>();
+  const items = proposal.items.map(item => {
+    const id = item.id && !usedIds.has(item.id) ? item.id : crypto.randomUUID();
+    usedIds.add(id);
+    return id === item.id ? item : { ...item, id };
+  });
+  return { ...proposal, items };
+}
+
+function SortableProposalItemRow({ item, onUpdate, onDuplicate, onRemove }: {
+  item: ProposalItem;
+  onUpdate: (id: string, fields: Partial<ProposalItemFields>) => void;
+  onDuplicate: (id: string) => void;
+  onRemove: (id: string) => void;
+}) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.id });
+  const itemLabel = item.name || 'line item';
+
+  return (
+    <tr
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform && { ...transform, x: 0 }), transition }}
+      className={`border-b border-[#E2E4E9] print:transform-none! print:transition-none! ${isDragging ? 'relative z-10 bg-blue-50' : 'bg-white'}`}
+    >
+      <td className="px-1 py-3 align-top print:hidden">
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+          aria-label={`Reorder ${itemLabel}`}
+          title="Drag to reorder"
+          className="touch-none cursor-grab rounded-md p-1.5 text-[#667085] hover:bg-gray-100 hover:text-[#1061E3] focus-visible:outline-2 focus-visible:outline-[#1061E3] active:cursor-grabbing"
+        >
+          <GripVertical aria-hidden="true" className="size-4" />
+        </button>
+      </td>
+      <td className="px-2 py-3 align-top">
+        <input
+          type="text"
+          value={item.name}
+          onChange={event => onUpdate(item.id, { name: event.target.value })}
+          placeholder="Item name"
+          className="w-full text-sm font-semibold text-[#1C1F23] bg-transparent border-none outline-none focus:ring-1 focus:ring-[#1061E3] rounded px-1 -ml-1 mb-1"
+        />
+        <textarea
+          value={item.description}
+          onChange={event => onUpdate(item.id, { description: event.target.value })}
+          placeholder="Description (optional)"
+          className="w-full text-xs text-[#8E9299] bg-transparent border-none outline-none focus:ring-1 focus:ring-[#1061E3] rounded px-1 -ml-1 resize-y"
+          rows={2}
+        />
+      </td>
+      <td className="px-2 py-3 align-top">
+        <input
+          type="number"
+          value={item.quantity}
+          min="1"
+          onChange={event => onUpdate(item.id, { quantity: parseFloat(event.target.value) || 0 })}
+          className="w-full text-sm text-[#4A4D53] bg-transparent border-none outline-none focus:ring-1 focus:ring-[#1061E3] rounded text-right px-1"
+        />
+      </td>
+      <td className="px-2 py-3 align-top">
+        <div className="flex items-center justify-end gap-1">
+          <span className="text-sm text-[#8E9299]">$</span>
+          <input
+            type="number"
+            value={item.price}
+            min="0"
+            onChange={event => onUpdate(item.id, { price: parseFloat(event.target.value) || 0 })}
+            className="w-20 text-sm text-[#4A4D53] bg-transparent border-none outline-none focus:ring-1 focus:ring-[#1061E3] rounded text-right px-1"
+          />
+        </div>
+      </td>
+      <td className="px-2 py-3 pt-4 text-right align-top text-sm font-semibold text-[#1C1F23]">
+        ${(item.quantity * item.price).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+      </td>
+      <td className="px-2 py-3 align-top print:hidden">
+        <div className="flex justify-end gap-1">
+          <button
+            type="button"
+            aria-label={`Duplicate ${itemLabel}`}
+            title="Duplicate row"
+            onClick={() => onDuplicate(item.id)}
+            className="rounded-md p-1.5 text-[#667085] hover:bg-blue-50 hover:text-[#1061E3] focus-visible:outline-2 focus-visible:outline-[#1061E3]"
+          >
+            <Copy aria-hidden="true" className="size-4" />
+          </button>
+          <button
+            type="button"
+            aria-label={`Remove ${itemLabel}`}
+            title="Remove row"
+            onClick={() => onRemove(item.id)}
+            className="rounded-md p-1.5 text-[#667085] hover:bg-[#FEE2E2] hover:text-[#D32F2F] focus-visible:outline-2 focus-visible:outline-[#1061E3]"
+          >
+            <Trash2 aria-hidden="true" className="size-4" />
+          </button>
+        </div>
+      </td>
+    </tr>
+  );
 }
 
 export default function ProposalsView({
@@ -50,12 +161,16 @@ export default function ProposalsView({
   const [searchQuery, setSearchQuery] = useState('');
   const [activeView, setActiveView] = useState<'list' | 'edit'>('list');
   const [currentDoc, setCurrentDoc] = useState<Proposal | null>(null);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
 
   React.useEffect(() => {
     if (openRowId) {
       const propToOpen = proposals.find(p => p.id === openRowId);
       if (propToOpen) {
-        setCurrentDoc(propToOpen);
+        setCurrentDoc(normalizeProposalItemIds(propToOpen));
         setActiveView('edit');
       }
     }
@@ -153,7 +268,7 @@ export default function ProposalsView({
       dealId: deals.find(deal => deal.companyId === (companies[0]?.id || ''))?.id,
       date: new Date().toISOString().split('T')[0],
       validUntil: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-      items: [{ id: Date.now().toString(), name: '', description: '', quantity: 1, price: 0 }],
+      items: [{ ...BLANK_PROPOSAL_ITEM, id: crypto.randomUUID() }],
       status: 'Draft',
       notes: '',
       clientPrintedName: '',
@@ -206,7 +321,37 @@ export default function ProposalsView({
     window.print();
   };
 
+  const updateItems = (update: (items: ProposalItem[]) => ProposalItem[]) => {
+    setCurrentDoc(proposal => proposal && { ...proposal, items: update(proposal.items) });
+  };
 
+  const addItem = (fields: ProposalItemFields) => {
+    const item = { ...fields, id: crypto.randomUUID() };
+    updateItems(items => [...items, item]);
+  };
+
+  const updateItem = (id: string, fields: Partial<ProposalItemFields>) => {
+    updateItems(items => items.map(item => item.id === id ? { ...item, ...fields } : item));
+  };
+
+  const duplicateItem = (id: string) => {
+    const copyId = crypto.randomUUID();
+    updateItems(items => items.flatMap(item => item.id === id ? [item, { ...item, id: copyId }] : [item]));
+  };
+
+  const removeItem = (id: string) => {
+    updateItems(items => items.filter(item => item.id !== id));
+  };
+
+  const handleItemDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+
+    updateItems(items => {
+      const from = items.findIndex(item => item.id === active.id);
+      const to = items.findIndex(item => item.id === over.id);
+      return from >= 0 && to >= 0 ? arrayMove(items, from, to) : items;
+    });
+  };
 
   if (activeView === 'edit' && currentDoc) {
     const subtotal = calculateSubtotal(currentDoc.items);
@@ -354,135 +499,67 @@ export default function ProposalsView({
 
             {/* Line Items */}
             <div className="mb-8 overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[700px] md:min-w-0">
-                <thead>
-                  <tr className="border-b-2 border-[#1C1F23]">
-                    <th className="py-3 px-2 text-xs font-bold text-[#1C1F23] uppercase tracking-wide">Item & Description</th>
-                    <th className="py-3 px-2 text-xs font-bold text-[#1C1F23] uppercase tracking-wide w-24 text-right">Qty</th>
-                    <th className="py-3 px-2 text-xs font-bold text-[#1C1F23] uppercase tracking-wide w-32 text-right">Price</th>
-                    <th className="py-3 px-2 text-xs font-bold text-[#1C1F23] uppercase tracking-wide w-32 text-right">Total</th>
-                    <th className="py-3 px-2 w-10 print:hidden"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {currentDoc.items.map((item, index) => (
-                    <tr key={item.id} className="border-b border-[#E2E4E9] group/row">
-                      <td className="py-3 px-2 align-top">
-                        <input 
-                          type="text"
-                          value={item.name}
-                          onChange={(e) => {
-                            const newItems = [...currentDoc.items];
-                            newItems[index].name = e.target.value;
-                            setCurrentDoc({...currentDoc, items: newItems});
-                          }}
-                          placeholder="Item name"
-                          className="w-full text-sm font-semibold text-[#1C1F23] bg-transparent border-none outline-none focus:ring-1 focus:ring-[#1061E3] rounded px-1 -ml-1 mb-1"
+              <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleItemDragEnd}>
+                <table className="w-full text-left border-collapse min-w-[700px] md:min-w-0">
+                  <thead>
+                    <tr className="border-b-2 border-[#1C1F23]">
+                      <th scope="col" className="w-10 print:hidden"><span className="sr-only">Reorder</span></th>
+                      <th className="py-3 px-2 text-xs font-bold text-[#1C1F23] uppercase tracking-wide">Item & Description</th>
+                      <th className="py-3 px-2 text-xs font-bold text-[#1C1F23] uppercase tracking-wide w-24 text-right">Qty</th>
+                      <th className="py-3 px-2 text-xs font-bold text-[#1C1F23] uppercase tracking-wide w-32 text-right">Price</th>
+                      <th className="py-3 px-2 text-xs font-bold text-[#1C1F23] uppercase tracking-wide w-32 text-right">Total</th>
+                      <th scope="col" className="w-20 print:hidden"><span className="sr-only">Row actions</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <SortableContext items={currentDoc.items.map(item => item.id)} strategy={verticalListSortingStrategy}>
+                      {currentDoc.items.map(item => (
+                        <SortableProposalItemRow
+                          key={item.id}
+                          item={item}
+                          onUpdate={updateItem}
+                          onDuplicate={duplicateItem}
+                          onRemove={removeItem}
                         />
-                        <textarea 
-                          value={item.description}
-                          onChange={(e) => {
-                            const newItems = [...currentDoc.items];
-                            newItems[index].description = e.target.value;
-                            setCurrentDoc({...currentDoc, items: newItems});
-                          }}
-                          placeholder="Description (optional)"
-                          className="w-full text-xs text-[#8E9299] bg-transparent border-none outline-none focus:ring-1 focus:ring-[#1061E3] rounded px-1 -ml-1 resize-y"
-                          rows={2}
-                        />
-                      </td>
-                      <td className="py-3 px-2 align-top col-span-1">
-                        <input 
-                          type="number"
-                          value={item.quantity}
-                          min="1"
-                          onChange={(e) => {
-                            const newItems = [...currentDoc.items];
-                            newItems[index].quantity = parseFloat(e.target.value) || 0;
-                            setCurrentDoc({...currentDoc, items: newItems});
-                          }}
-                          className="w-full text-sm text-[#4A4D53] bg-transparent border-none outline-none focus:ring-1 focus:ring-[#1061E3] rounded text-right px-1"
-                        />
-                      </td>
-                      <td className="py-3 px-2 align-top">
-                        <div className="flex items-center justify-end gap-1">
-                          <span className="text-sm text-[#8E9299]">$</span>
-                          <input 
-                            type="number"
-                            value={item.price}
-                            min="0"
-                            onChange={(e) => {
-                              const newItems = [...currentDoc.items];
-                              newItems[index].price = parseFloat(e.target.value) || 0;
-                              setCurrentDoc({...currentDoc, items: newItems});
-                            }}
-                            className="w-20 text-sm text-[#4A4D53] bg-transparent border-none outline-none focus:ring-1 focus:ring-[#1061E3] rounded text-right px-1"
-                          />
+                      ))}
+                    </SortableContext>
+                    <tr className="print:hidden">
+                      <td colSpan={6} className="py-4">
+                        <div className="flex items-center gap-4">
+                          <button
+                            type="button"
+                            onClick={() => addItem(BLANK_PROPOSAL_ITEM)}
+                            className="text-sm font-semibold text-[#1061E3] hover:text-blue-700 flex items-center gap-1"
+                          >
+                            <Plus className="w-4 h-4" /> Add Blank Item
+                          </button>
+                          <div className="relative">
+                            <select
+                              onChange={event => {
+                                const product = products.find(item => item.id === event.target.value);
+                                if (product) {
+                                  addItem({
+                                    name: product.name,
+                                    description: product.description,
+                                    quantity: 1,
+                                    price: parseFloat(product.price) || 0,
+                                  });
+                                }
+                                event.target.value = '';
+                              }}
+                              className="text-sm font-semibold text-[#1061E3] hover:text-blue-700 bg-transparent outline-none cursor-pointer appearance-none pr-4"
+                              defaultValue=""
+                            >
+                              <option value="" disabled>+ Add from Catalog...</option>
+                              {products.map(product => <option key={product.id} value={product.id}>{product.name} ({formatCatalogPrice(product.price)})</option>)}
+                            </select>
+                          </div>
                         </div>
-                      </td>
-                      <td className="py-3 px-2 align-top text-right text-sm font-semibold text-[#1C1F23] pt-4">
-                        ${(item.quantity * item.price).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}
-                      </td>
-                      <td className="py-3 px-2 align-top text-right print:hidden">
-                        <button 
-                          onClick={() => {
-                            const newItems = currentDoc.items.filter((_, i) => i !== index);
-                            setCurrentDoc({...currentDoc, items: newItems});
-                          }}
-                          className="p-1 text-[#8E9299] hover:text-[#D32F2F] hover:bg-[#FEE2E2] rounded transition-colors opacity-0 group-hover/row:opacity-100 mt-0.5"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
                       </td>
                     </tr>
-                  ))}
-                  <tr className="print:hidden">
-                    <td colSpan={5} className="py-4">
-                      <div className="flex items-center gap-4">
-                        <button 
-                          onClick={() => {
-                            setCurrentDoc({
-                              ...currentDoc,
-                              items: [...currentDoc.items, { id: Date.now().toString(), name: '', description: '', quantity: 1, price: 0 }]
-                            });
-                          }}
-                          className="text-sm font-semibold text-[#1061E3] hover:text-blue-700 flex items-center gap-1"
-                        >
-                          <Plus className="w-4 h-4" /> Add Blank Item
-                        </button>
-                        
-                        <div className="relative">
-                          <select 
-                            onChange={(e) => {
-                              const prod = products.find(p => p.id === e.target.value);
-                              if (prod) {
-                                setCurrentDoc({
-                                  ...currentDoc,
-                                  items: [...currentDoc.items, {
-                                    id: Date.now().toString(),
-                                    name: prod.name,
-                                    description: prod.description,
-                                    quantity: 1,
-                                    price: parseFloat(prod.price) || 0
-                                  }]
-                                });
-                              }
-                              e.target.value = ''; // Reset select
-                            }}
-                            className="text-sm font-semibold text-[#1061E3] hover:text-blue-700 bg-transparent outline-none cursor-pointer appearance-none pr-4"
-                            defaultValue=""
-                          >
-                            <option value="" disabled>+ Add from Catalog...</option>
-                            {products.map(p => (
-                              <option key={p.id} value={p.id}>{p.name} ({formatCatalogPrice(p.price)})</option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+                  </tbody>
+                </table>
+              </DndContext>
             </div>
 
             {/* Totals & Notes */}
@@ -654,7 +731,7 @@ export default function ProposalsView({
                       key={proposal.id} 
                       className="border-b border-[#F0F2F5] hover:bg-gray-50 cursor-pointer transition-colors"
                       onClick={() => {
-                        setCurrentDoc(proposal);
+                        setCurrentDoc(normalizeProposalItemIds(proposal));
                         setActiveView('edit');
                       }}
                     >
