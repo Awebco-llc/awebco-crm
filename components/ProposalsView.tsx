@@ -324,29 +324,31 @@ export default function ProposalsView({
                   ))}
                 </select>
 
-                <label className="block text-xs font-semibold text-[#8E9299] mt-2 mb-1 uppercase tracking-wider">Deal</label>
-                <select
-                  value={currentDoc.dealId || ''}
-                  onChange={(e) => setCurrentDoc({...currentDoc, dealId: e.target.value || undefined})}
-                  className="w-full text-sm text-[#4A4D53] bg-transparent border-none outline-none focus:ring-2 focus:ring-[#1061E3] rounded -ml-1 py-1 appearance-none cursor-pointer print:appearance-none print:pointer-events-none"
-                >
-                  <option value="">No linked deal</option>
-                  {availableDeals.map(deal => (
-                    <option key={deal.id} value={deal.id}>{deal.name}</option>
-                  ))}
-                </select>
+                <div className="print:hidden">
+                  <label className="block text-xs font-semibold text-[#8E9299] mt-2 mb-1 uppercase tracking-wider">Deal</label>
+                  <select
+                    value={currentDoc.dealId || ''}
+                    onChange={(e) => setCurrentDoc({...currentDoc, dealId: e.target.value || undefined})}
+                    className="w-full text-sm text-[#4A4D53] bg-transparent border-none outline-none focus:ring-2 focus:ring-[#1061E3] rounded -ml-1 py-1 appearance-none cursor-pointer"
+                  >
+                    <option value="">No linked deal</option>
+                    {availableDeals.map(deal => (
+                      <option key={deal.id} value={deal.id}>{deal.name}</option>
+                    ))}
+                  </select>
 
-                <label className="block text-xs font-semibold text-[#8E9299] mt-2 mb-1 uppercase tracking-wider">Status</label>
-                <select
-                  value={currentDoc.status}
-                  onChange={(e) => setCurrentDoc({...currentDoc, status: e.target.value as Proposal['status']})}
-                  className="w-full text-sm text-[#4A4D53] bg-transparent border-none outline-none focus:ring-2 focus:ring-[#1061E3] rounded -ml-1 py-1 appearance-none cursor-pointer print:appearance-none print:pointer-events-none"
-                >
-                  <option value="Draft">Draft</option>
-                  <option value="Sent">Sent</option>
-                  <option value="Accepted">Accepted</option>
-                  <option value="Declined">Declined</option>
-                </select>
+                  <label className="block text-xs font-semibold text-[#8E9299] mt-2 mb-1 uppercase tracking-wider">Status</label>
+                  <select
+                    value={currentDoc.status}
+                    onChange={(e) => setCurrentDoc({...currentDoc, status: e.target.value as Proposal['status']})}
+                    className="w-full text-sm text-[#4A4D53] bg-transparent border-none outline-none focus:ring-2 focus:ring-[#1061E3] rounded -ml-1 py-1 appearance-none cursor-pointer"
+                  >
+                    <option value="Draft">Draft</option>
+                    <option value="Sent">Sent</option>
+                    <option value="Accepted">Accepted</option>
+                    <option value="Declined">Declined</option>
+                  </select>
+                </div>
               </div>
             </div>
 
