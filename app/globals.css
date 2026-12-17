@@ -3,6 +3,17 @@
 @media print {
   @page {
     margin: 0.5in;
+
+    /* Keep the page numbers without Chrome's URL footer. */
+    @bottom-left {
+      content: '';
+    }
+
+    @bottom-right {
+      content: counter(page) '/' counter(pages);
+      color: #4A4D53;
+      font: 8pt system-ui, sans-serif;
+    }
   }
 
   html, body {

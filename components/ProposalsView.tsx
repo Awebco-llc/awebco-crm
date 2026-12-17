@@ -8,14 +8,18 @@ import { CSS } from '@dnd-kit/utilities';
 import { Company, Contact, TeamMember, ProductService, Proposal, ProposalItem, Deal } from './Shared';
 import { createProposal, updateProposal, deleteProposal, updateDeal } from '@/lib/crmStore';
 
+function parseCatalogPrice(value: string): number | null {
+  const amount = value.replace(/[$,\s]/g, '');
+  const price = Number(amount);
+  return amount && Number.isFinite(price) ? price : null;
+}
+
 function formatCatalogPrice(value: string) {
-  const trimmedValue = value.trim();
-  const numericValue = Number(trimmedValue.replace(/[$,\s]/g, ''));
+  const price = parseCatalogPrice(value);
+  if (!value.trim()) return '$0.00';
+  if (price === null) return value;
 
-  if (!trimmedValue) return '$0.00';
-  if (!Number.isFinite(numericValue)) return value;
-
-  return numericValue.toLocaleString(undefined, {
+  return price.toLocaleString(undefined, {
     style: 'currency',
     currency: 'USD',
     minimumFractionDigits: 2,
@@ -30,6 +34,19 @@ function calculateSubtotal(items: ProposalItem[]) {
 type ProposalItemFields = Omit<ProposalItem, 'id'>;
 
 const BLANK_PROPOSAL_ITEM: ProposalItemFields = { name: '', description: '', quantity: 1, price: 0 };
+const BLANK_PROPOSAL = { title: 'New Proposal', items: [BLANK_PROPOSAL_ITEM], notes: '' };
+const WEBSITE_PROPOSAL_CATALOG_ITEMS = [
+  { name: 'CMS Website Design & Development', quantity: 1 },
+  { name: 'Pages', quantity: 5 },
+  { name: 'Contact Forms', quantity: 1 },
+];
+const WEBSITE_PROPOSAL_NOTES = 'Care Plan: $69/mo (starts after launch, billed on the 1st)';
+
+function catalogDescriptionText(description: string) {
+  const template = document.createElement('template');
+  template.innerHTML = description.replace(/<br\b[^>]*>|<\/(?:p|div|li)>/gi, '\n');
+  return template.content.textContent?.trim() ?? '';
+}
 
 function normalizeProposalItemIds(proposal: Proposal): Proposal {
   const usedIds = new Set<string>();
@@ -161,6 +178,7 @@ export default function ProposalsView({
   const [searchQuery, setSearchQuery] = useState('');
   const [activeView, setActiveView] = useState<'list' | 'edit'>('list');
   const [currentDoc, setCurrentDoc] = useState<Proposal | null>(null);
+  const [websiteProposalError, setWebsiteProposalError] = useState('');
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -259,23 +277,50 @@ export default function ProposalsView({
     });
   }, [proposals, searchQuery, companies, sortConfig]);
 
-  const handleCreateNew = () => {
+  const handleCreateNew = ({ title, items, notes } = BLANK_PROPOSAL) => {
+    const companyId = companies[0]?.id || '';
+    setWebsiteProposalError('');
     setCurrentDoc({
       id: Date.now().toString(),
-      title: 'New Proposal',
-      companyId: companies[0]?.id || '',
-      contactId: contacts[0]?.id || '',
-      dealId: deals.find(deal => deal.companyId === (companies[0]?.id || ''))?.id,
+      title,
+      companyId,
+      contactId: contacts.find(contact => contact.companyId === companyId)?.id || '',
+      dealId: deals.find(deal => deal.companyId === companyId)?.id ?? '',
       date: new Date().toISOString().split('T')[0],
       validUntil: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-      items: [{ ...BLANK_PROPOSAL_ITEM, id: crypto.randomUUID() }],
+      items: items.map(item => ({ ...item, id: crypto.randomUUID() })),
       status: 'Draft',
-      notes: '',
+      notes,
       clientPrintedName: '',
       signatureName: '',
       signatureDate: new Date().toISOString().split('T')[0],
     });
     setActiveView('edit');
+  };
+
+  const handleCreateWebsiteProposal = () => {
+    const items: ProposalItemFields[] = [];
+    for (const { name, quantity } of WEBSITE_PROPOSAL_CATALOG_ITEMS) {
+      const matches = products.filter(product => product.name.trim().toLowerCase() === name.toLowerCase());
+      if (matches.length === 0) {
+        setWebsiteProposalError(`${name} could not be found in the Price Catalog.`);
+        return;
+      }
+      if (matches.length > 1) {
+        setWebsiteProposalError(`The Price Catalog has more than one entry for ${name}. Give each entry a unique name to use this template.`);
+        return;
+      }
+
+      const [product] = matches;
+      const price = parseCatalogPrice(product.price);
+      if (price === null) {
+        setWebsiteProposalError(`Set a numeric price for ${name} in the Price Catalog to use this template.`);
+        return;
+      }
+      items.push({ name: product.name, description: catalogDescriptionText(product.description || ''), quantity, price });
+    }
+
+    handleCreateNew({ title: 'Website Proposal', items, notes: WEBSITE_PROPOSAL_NOTES });
   };
 
   const handleSave = async () => {
@@ -443,7 +488,7 @@ export default function ProposalsView({
                   value={currentDoc.companyId}
                   onChange={(e) => {
                     const companyId = e.target.value;
-                    const matchingDealId = deals.find(deal => deal.companyId === companyId)?.id;
+                    const matchingDealId = deals.find(deal => deal.companyId === companyId)?.id ?? '';
                     setCurrentDoc({
                       ...currentDoc,
                       companyId,
@@ -473,7 +518,7 @@ export default function ProposalsView({
                   <label className="block text-xs font-semibold text-[#8E9299] mt-2 mb-1 uppercase tracking-wider">Deal</label>
                   <select
                     value={currentDoc.dealId || ''}
-                    onChange={(e) => setCurrentDoc({...currentDoc, dealId: e.target.value || undefined})}
+                    onChange={(e) => setCurrentDoc({...currentDoc, dealId: e.target.value})}
                     className="w-full text-sm text-[#4A4D53] bg-transparent border-none outline-none focus:ring-2 focus:ring-[#1061E3] rounded -ml-1 py-1 appearance-none cursor-pointer"
                   >
                     <option value="">No linked deal</option>
@@ -644,7 +689,7 @@ export default function ProposalsView({
   // --- List View ---
   return (
     <div className="flex-grow flex flex-col overflow-hidden absolute inset-0">
-      <header className="min-h-16 md:h-16 bg-white border-b border-[#E2E4E9] flex flex-col md:flex-row items-stretch md:items-center justify-between p-4 md:px-6 gap-3 shrink-0">
+      <header className="min-h-16 bg-white border-b border-[#E2E4E9] flex flex-col md:flex-row items-stretch md:items-center justify-between p-4 md:px-6 gap-3 shrink-0">
         <div className="bg-[#F0F2F5] rounded-md px-3 py-2 flex items-center gap-2 w-full md:w-[300px] focus-within:ring-2 focus-within:ring-[#1061E3] transition-shadow">
           <Search className="w-4 h-4 text-[#8E9299]" />
           <input 
@@ -655,16 +700,30 @@ export default function ProposalsView({
             className="bg-transparent border-none outline-none text-sm w-full text-[#1C1F23] placeholder:text-[#8E9299]"
           />
         </div>
-        <div className="flex gap-3 justify-end">
-          <button 
-            onClick={handleCreateNew}
-            className="px-4 py-2 rounded-md text-sm font-semibold cursor-pointer border border-[#1061E3] bg-[#1061E3] text-white hover:bg-blue-700 transition-colors flex items-center gap-2 justify-center w-full md:w-auto"
+        <div className="flex flex-wrap items-center gap-2 md:justify-end">
+          <button
+            type="button"
+            onClick={() => handleCreateNew()}
+            className="flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md border border-[#1061E3] bg-[#1061E3] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
           >
-            <Plus className="w-4 h-4" />
+            <Plus aria-hidden="true" className="size-4" />
             New Proposal
+          </button>
+          <button
+            type="button"
+            onClick={handleCreateWebsiteProposal}
+            className="flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md border border-[#1061E3] bg-white px-4 py-2 text-sm font-semibold text-[#1061E3] transition-colors hover:bg-blue-50"
+          >
+            <Plus aria-hidden="true" className="size-4" />
+            New Website Proposal
           </button>
         </div>
       </header>
+      {websiteProposalError && (
+        <p role="alert" className="m-0 border-b border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 md:px-6">
+          {websiteProposalError}
+        </p>
+      )}
       
       <div className="flex-grow overflow-auto p-6 bg-gray-50">
         <div className="max-w-6xl mx-auto space-y-4">
