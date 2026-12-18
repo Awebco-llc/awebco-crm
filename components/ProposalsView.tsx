@@ -53,6 +53,10 @@ function catalogDescriptionText(description: string) {
   return template.content.textContent?.trim() ?? '';
 }
 
+function findCatalogProducts(products: ProductService[], name: string) {
+  return products.filter(product => product.name.trim().toLowerCase() === name.toLowerCase());
+}
+
 function prepareProposalForEditing(proposal: Proposal): Proposal {
   const usedIds = new Set<string>();
   const items = proposal.items.map(item => {
@@ -190,6 +194,7 @@ export default function ProposalsView({
   const [activeView, setActiveView] = useState<'list' | 'edit'>('list');
   const [currentDoc, setCurrentDoc] = useState<Proposal | null>(null);
   const [websiteProposalError, setWebsiteProposalError] = useState('');
+  const [websiteAddOnError, setWebsiteAddOnError] = useState('');
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -199,6 +204,7 @@ export default function ProposalsView({
     if (openRowId) {
       const propToOpen = proposals.find(p => p.id === openRowId);
       if (propToOpen) {
+        setWebsiteAddOnError('');
         setCurrentDoc(prepareProposalForEditing(propToOpen));
         setActiveView('edit');
       }
@@ -291,6 +297,7 @@ export default function ProposalsView({
   const handleCreateNew = (draft = BLANK_PROPOSAL) => {
     const companyId = companies[0]?.id || '';
     setWebsiteProposalError('');
+    setWebsiteAddOnError('');
     setCurrentDoc({
       ...draft,
       id: Date.now().toString(),
@@ -311,7 +318,7 @@ export default function ProposalsView({
   const handleCreateWebsiteProposal = () => {
     const items: ProposalItemFields[] = [];
     for (const { name, quantity } of WEBSITE_PROPOSAL_CATALOG_ITEMS) {
-      const matches = products.filter(product => product.name.trim().toLowerCase() === name.toLowerCase());
+      const matches = findCatalogProducts(products, name);
       if (matches.length === 0) {
         setWebsiteProposalError(`${name} could not be found in the Price Catalog.`);
         return;
@@ -388,11 +395,28 @@ export default function ProposalsView({
   };
 
   const toggleWebsiteAddOn = (addOn: WebsiteAddOn, checked: boolean) => {
-    if (checked) {
-      addItem({ name: addOn.label, description: '', quantity: 1, price: addOn.price, websiteAddOnId: addOn.id });
-    } else {
+    setWebsiteAddOnError('');
+    if (!checked) {
       updateItems(items => items.filter(item => item.websiteAddOnId !== addOn.id));
+      return;
     }
+
+    const item: ProposalItemFields = { name: addOn.label, description: '', quantity: 1, price: addOn.price, websiteAddOnId: addOn.id };
+    if ('catalogProductName' in addOn) {
+      const matches = findCatalogProducts(products, addOn.catalogProductName);
+      if (matches.length !== 1) {
+        setWebsiteAddOnError(matches.length === 0
+          ? `${addOn.catalogProductName} could not be found in the Price Catalog.`
+          : `The Price Catalog has more than one entry for ${addOn.catalogProductName}. Give each entry a unique name to use this add-on.`);
+        return;
+      }
+
+      const [product] = matches;
+      item.name = product.name;
+      item.description = catalogDescriptionText(product.description || '');
+    }
+
+    addItem(item);
   };
 
   const updateItem = (id: string, fields: Partial<ProposalItemFields>) => {
@@ -713,6 +737,9 @@ export default function ProposalsView({
           {isWebsiteProposal && (
             <aside aria-labelledby="proposal-add-ons-heading" className="order-first w-full max-w-4xl shrink-0 rounded-lg border border-[#E2E4E9] bg-white p-4 shadow-sm @min-[50rem]:sticky @min-[50rem]:top-0 @min-[50rem]:order-none @min-[50rem]:w-64">
               <h2 id="proposal-add-ons-heading" className="text-base font-semibold text-[#1C1F23]">Add-ons</h2>
+              {websiteAddOnError && (
+                <p role="alert" className="mt-2 text-xs text-[#B91C1C]">{websiteAddOnError}</p>
+              )}
               <div className="mt-3 grid gap-2 @min-[38rem]:grid-cols-2 @min-[50rem]:grid-cols-1">
                 {WEBSITE_ADD_ONS.map(addOn => (
                   <label key={addOn.id} className="flex cursor-pointer items-center gap-2 rounded-md border border-[#E2E4E9] px-2.5 py-2.5 text-sm hover:bg-gray-50 has-checked:border-[#9DC4FF] has-checked:bg-[#F0F6FF]">
@@ -838,6 +865,7 @@ export default function ProposalsView({
                       key={proposal.id} 
                       className="border-b border-[#F0F2F5] hover:bg-gray-50 cursor-pointer transition-colors"
                       onClick={() => {
+                        setWebsiteAddOnError('');
                         setCurrentDoc(prepareProposalForEditing(proposal));
                         setActiveView('edit');
                       }}
