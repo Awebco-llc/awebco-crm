@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, Plus, FileText, Download, Mail, Trash2, ArrowLeft, ChevronUp, ChevronDown, ChevronsUpDown, Copy, GripVertical } from 'lucide-react';
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -8,6 +9,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { Company, Contact, TeamMember, ProductService, Proposal, ProposalItem, Deal } from './Shared';
 import { createProposal, updateProposal, deleteProposal, updateDeal } from '@/lib/crmStore';
 import { formatWebsitePrice, WEBSITE_ADD_ONS, type WebsiteAddOn } from '@/lib/websitePricing';
+import ProposalPrintDocument from './ProposalPrintDocument';
 
 function parseCatalogPrice(value: string): number | null {
   const amount = value.replace(/[$,\s]/g, '');
@@ -80,9 +82,9 @@ function SortableProposalItemRow({ item, onUpdate, onDuplicate, onRemove }: {
     <tr
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform && { ...transform, x: 0 }), transition }}
-      className={`border-b border-[#E2E4E9] print:transform-none! print:transition-none! ${isDragging ? 'relative z-10 bg-blue-50' : 'bg-white'}`}
+      className={`border-b border-[#E2E4E9] ${isDragging ? 'relative z-10 bg-blue-50' : 'bg-white'}`}
     >
-      <td className="px-1 py-3 align-top print:hidden">
+      <td className="px-1 py-3 align-top">
         <button
           type="button"
           ref={setActivatorNodeRef}
@@ -107,7 +109,7 @@ function SortableProposalItemRow({ item, onUpdate, onDuplicate, onRemove }: {
           value={item.description}
           onChange={event => onUpdate(item.id, { description: event.target.value })}
           placeholder="Description (optional)"
-          className={`w-full text-xs text-[#8E9299] bg-transparent border-none outline-none focus:ring-1 focus:ring-[#1061E3] rounded px-1 -ml-1 resize-y ${item.description ? 'print:resize-none' : 'print:hidden'}`}
+          className="w-full text-xs text-[#8E9299] bg-transparent border-none outline-none focus:ring-1 focus:ring-[#1061E3] rounded px-1 -ml-1 resize-y"
           rows={2}
         />
       </td>
@@ -135,7 +137,7 @@ function SortableProposalItemRow({ item, onUpdate, onDuplicate, onRemove }: {
       <td className="px-2 py-3 pt-4 text-right align-top text-sm font-semibold text-[#1C1F23]">
         ${(item.quantity * item.price).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
       </td>
-      <td className="px-2 py-3 align-top print:hidden">
+      <td className="px-2 py-3 align-top">
         <div className="flex justify-end gap-1">
           <button
             type="button"
@@ -425,12 +427,24 @@ export default function ProposalsView({
     const subtotal = calculateSubtotal(currentDoc.items);
     const isWebsiteProposal = currentDoc.template === 'website';
     const availableDeals = deals.filter(deal => deal.companyId === currentDoc.companyId);
+    const company = companies.find(company => company.id === currentDoc.companyId);
+    const contact = contacts.find(contact => contact.id === currentDoc.contactId && contact.companyId === currentDoc.companyId);
     const todayString = new Date().toISOString().split('T')[0];
     
     return (
-      <div className="proposal-print-root @container flex-grow flex flex-col overflow-hidden absolute inset-0 bg-gray-50 z-10 print:[container-type:normal] print:bg-white print:block print:static print:h-auto print:overflow-visible">
-        {/* Editor Top Bar - Hidden when printing */}
-        <div className="min-h-16 md:h-16 bg-white border-b border-[#E2E4E9] flex flex-col sm:flex-row items-stretch sm:items-center justify-between p-4 md:px-6 gap-3 shrink-0 print:hidden">
+      <div className="@container flex-grow flex flex-col overflow-hidden absolute inset-0 bg-gray-50 z-10">
+        {typeof document !== 'undefined' && createPortal(
+          <ProposalPrintDocument
+            proposal={currentDoc}
+            companyName={company?.name}
+            contactName={contact ? `${contact.firstName} ${contact.lastName}` : undefined}
+            subtotal={subtotal}
+            signatureDate={currentDoc.signatureDate || todayString}
+          />,
+          document.body
+        )}
+        {/* Editor Top Bar */}
+        <div className="min-h-16 md:h-16 bg-white border-b border-[#E2E4E9] flex flex-col sm:flex-row items-stretch sm:items-center justify-between p-4 md:px-6 gap-3 shrink-0">
           <button 
             onClick={() => { setActiveView('list'); onCloseRow?.(); }}
             className="flex items-center gap-2 text-[#4A4D53] hover:text-[#1061E3] font-semibold transition-colors justify-center sm:justify-start"
@@ -463,11 +477,11 @@ export default function ProposalsView({
         </div>
 
         {/* Invoice Form Area */}
-        <div className={`flex min-h-0 flex-grow gap-5 overflow-y-auto p-4 md:p-8 print:block print:overflow-visible print:p-0 ${isWebsiteProposal ? 'flex-col items-center @min-[50rem]:flex-row @min-[50rem]:items-start @min-[50rem]:justify-center' : 'items-start justify-center'}`}>
-          <div className="w-full min-w-0 max-w-4xl bg-white rounded-lg shadow-sm border border-[#E2E4E9] p-4 md:p-8 print:shadow-none print:border-none print:p-0">
+        <div className={`flex min-h-0 flex-grow gap-5 overflow-y-auto p-4 md:p-8 ${isWebsiteProposal ? 'flex-col items-center @min-[50rem]:flex-row @min-[50rem]:items-start @min-[50rem]:justify-center' : 'items-start justify-center'}`}>
+          <div className="w-full min-w-0 max-w-4xl bg-white rounded-lg shadow-sm border border-[#E2E4E9] p-4 md:p-8">
             {/* Header section */}
-            <div className="flex flex-col md:flex-row justify-between items-stretch md:items-start gap-6 mb-8 border-b border-[#E2E4E9] pb-8 print:border-b-2 print:border-gray-300 print:flex-row print:gap-0">
-              <div className="w-full md:w-1/2 md:pr-4 print:w-1/2">
+            <div className="flex flex-col md:flex-row justify-between items-stretch md:items-start gap-6 mb-8 border-b border-[#E2E4E9] pb-8">
+              <div className="w-full md:w-1/2 md:pr-4">
                 <input 
                   type="text" 
                   value={currentDoc.title}
@@ -483,7 +497,7 @@ export default function ProposalsView({
                       type="date"
                       value={currentDoc.date}
                       onChange={(e) => setCurrentDoc({...currentDoc, date: e.target.value})}
-                      className="text-sm text-[#4A4D53] border border-[#E2E4E9] rounded px-2 py-1 outline-none w-full max-w-[150px] bg-white print:border-none print:p-0"
+                      className="text-sm text-[#4A4D53] border border-[#E2E4E9] rounded px-2 py-1 outline-none w-full max-w-[150px] bg-white"
                     />
                   </div>
                   <div>
@@ -492,7 +506,7 @@ export default function ProposalsView({
                       type="date"
                       value={currentDoc.validUntil}
                       onChange={(e) => setCurrentDoc({...currentDoc, validUntil: e.target.value})}
-                      className="text-sm text-[#4A4D53] border border-[#E2E4E9] rounded px-2 py-1 outline-none w-full max-w-[150px] bg-white print:border-none print:p-0"
+                      className="text-sm text-[#4A4D53] border border-[#E2E4E9] rounded px-2 py-1 outline-none w-full max-w-[150px] bg-white"
                     />
                   </div>
                 </div>
@@ -506,7 +520,7 @@ export default function ProposalsView({
                 </div>
               </div>
               
-              <div className="w-full md:w-1/3 bg-[#F9FAFB] p-4 rounded-md border border-[#E2E4E9] print:bg-transparent print:border-none print:p-0 print:w-1/3">
+              <div className="w-full md:w-1/3 bg-[#F9FAFB] p-4 rounded-md border border-[#E2E4E9]">
                 <label className="block text-xs font-semibold text-[#8E9299] mb-1 uppercase tracking-wider">Bill To</label>
                 <select 
                   value={currentDoc.companyId}
@@ -520,7 +534,7 @@ export default function ProposalsView({
                       dealId: matchingDealId
                     });
                   }}
-                  className="w-full text-base font-semibold text-[#1C1F23] bg-transparent border-none outline-none focus:ring-2 focus:ring-[#1061E3] rounded -ml-1 py-1 mb-2 appearance-none cursor-pointer print:appearance-none print:pointer-events-none"
+                  className="w-full text-base font-semibold text-[#1C1F23] bg-transparent border-none outline-none focus:ring-2 focus:ring-[#1061E3] rounded -ml-1 py-1 mb-2 appearance-none cursor-pointer"
                 >
                   <option value="" disabled>Select Company</option>
                   {companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -530,7 +544,7 @@ export default function ProposalsView({
                 <select 
                   value={currentDoc.contactId}
                   onChange={(e) => setCurrentDoc({...currentDoc, contactId: e.target.value})}
-                  className="w-full text-sm text-[#4A4D53] bg-transparent border-none outline-none focus:ring-2 focus:ring-[#1061E3] rounded -ml-1 py-1 appearance-none cursor-pointer print:appearance-none print:pointer-events-none"
+                  className="w-full text-sm text-[#4A4D53] bg-transparent border-none outline-none focus:ring-2 focus:ring-[#1061E3] rounded -ml-1 py-1 appearance-none cursor-pointer"
                 >
                   <option value="">No specific contact</option>
                   {contacts.filter(c => c.companyId === currentDoc.companyId).map(c => (
@@ -538,7 +552,7 @@ export default function ProposalsView({
                   ))}
                 </select>
 
-                <div className="print:hidden">
+                <div>
                   <label className="block text-xs font-semibold text-[#8E9299] mt-2 mb-1 uppercase tracking-wider">Deal</label>
                   <select
                     value={currentDoc.dealId || ''}
@@ -572,12 +586,12 @@ export default function ProposalsView({
                 <table className="w-full text-left border-collapse min-w-[700px] md:min-w-0">
                   <thead>
                     <tr className="border-b-2 border-[#1C1F23]">
-                      <th scope="col" className="w-10 print:hidden"><span className="sr-only">Reorder</span></th>
+                      <th scope="col" className="w-10"><span className="sr-only">Reorder</span></th>
                       <th className="py-3 px-2 text-xs font-bold text-[#1C1F23] uppercase tracking-wide">Item & Description</th>
                       <th className="py-3 px-2 text-xs font-bold text-[#1C1F23] uppercase tracking-wide w-24 text-right">Qty</th>
                       <th className="py-3 px-2 text-xs font-bold text-[#1C1F23] uppercase tracking-wide w-32 text-right">Price</th>
                       <th className="py-3 px-2 text-xs font-bold text-[#1C1F23] uppercase tracking-wide w-32 text-right">Total</th>
-                      <th scope="col" className="w-20 print:hidden"><span className="sr-only">Row actions</span></th>
+                      <th scope="col" className="w-20"><span className="sr-only">Row actions</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -592,7 +606,7 @@ export default function ProposalsView({
                         />
                       ))}
                     </SortableContext>
-                    <tr className="print:hidden">
+                    <tr>
                       <td colSpan={6} className="py-4">
                         <div className="flex items-center gap-4">
                           <button
@@ -632,48 +646,45 @@ export default function ProposalsView({
             </div>
 
             {/* Totals & Notes */}
-            <div className="flex flex-col md:flex-row justify-between items-stretch md:items-start gap-6 print:flex-row print:gap-0">
-              <div className="w-full md:w-1/2 print:w-1/2">
+            <div className="flex flex-col md:flex-row justify-between items-stretch md:items-start gap-6">
+              <div className="w-full md:w-1/2">
                 <label className="block text-xs font-semibold text-[#8E9299] mb-1 uppercase tracking-wider">Notes / Terms</label>
                 <textarea 
                   value={currentDoc.notes}
                   onChange={(e) => setCurrentDoc({...currentDoc, notes: e.target.value})}
                   placeholder="Thank you for your business..."
-                  className="w-full text-sm text-[#4A4D53] bg-[#F9FAFB] border border-[#E2E4E9] outline-none focus:ring-2 focus:ring-[#1061E3] rounded p-3 min-h-[100px] resize-y print:border-none print:bg-transparent print:p-0"
+                  className="w-full text-sm text-[#4A4D53] bg-[#F9FAFB] border border-[#E2E4E9] outline-none focus:ring-2 focus:ring-[#1061E3] rounded p-3 min-h-[100px] resize-y"
                 />
               </div>
               
-              <div className="w-full md:w-1/3 print:w-1/3">
-                <div className="flex justify-between py-2 border-b border-[#E2E4E9] print:border-gray-200">
+              <div className="w-full md:w-1/3">
+                <div className="flex justify-between py-2 border-b border-[#E2E4E9]">
                   <span className="text-sm font-semibold text-[#8E9299]">Subtotal</span>
                   <span className="text-sm font-semibold text-[#1C1F23]">
                     ${subtotal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                   </span>
                 </div>
-                <div className="flex justify-between py-4 print:border-b-2 print:border-gray-300">
+                <div className="flex justify-between py-4">
                   <span className="text-base font-bold text-[#1C1F23] uppercase tracking-wide">Total</span>
-                  <span className="text-lg font-bold text-[#1061E3] print:text-black">
+                  <span className="text-lg font-bold text-[#1061E3]">
                     ${subtotal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="mt-10 print:mt-8">
-              <div className="border-t border-[#E2E4E9] pt-8 print:pt-6">
+            <div className="mt-10">
+              <div className="border-t border-[#E2E4E9] pt-8">
                 <h4 className="text-sm font-bold text-[#1C1F23] mb-4 uppercase tracking-wider">Accept Estimate</h4>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 print:grid-cols-3 print:gap-8">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   <div>
                     <label className="block text-xs font-semibold text-[#8E9299] mb-1 uppercase tracking-wider">Today&apos;s Date</label>
                     <input
                       type="date"
                       value={currentDoc.signatureDate || todayString}
                       onChange={(e) => setCurrentDoc({ ...currentDoc, signatureDate: e.target.value })}
-                      className="w-full max-w-[180px] text-sm text-[#4A4D53] border border-[#E2E4E9] rounded px-2 py-1 outline-none bg-white print:hidden"
+                      className="w-full max-w-[180px] text-sm text-[#4A4D53] border border-[#E2E4E9] rounded px-2 py-1 outline-none bg-white"
                     />
-                    <div className="hidden print:block text-sm text-[#1C1F23] pt-2 border-b border-gray-400 min-h-[32px]">
-                      {currentDoc.signatureDate || todayString || ' '}
-                    </div>
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[#8E9299] mb-1 uppercase tracking-wider">Print Name</label>
@@ -682,11 +693,8 @@ export default function ProposalsView({
                       value={currentDoc.clientPrintedName || ''}
                       onChange={(e) => setCurrentDoc({ ...currentDoc, clientPrintedName: e.target.value })}
                       placeholder="Printed name"
-                      className="w-full text-sm text-[#4A4D53] border border-[#E2E4E9] rounded px-3 py-2 outline-none focus:ring-2 focus:ring-[#1061E3] bg-white print:hidden"
+                      className="w-full text-sm text-[#4A4D53] border border-[#E2E4E9] rounded px-3 py-2 outline-none focus:ring-2 focus:ring-[#1061E3] bg-white"
                     />
-                    <div className="hidden print:block text-sm text-[#1C1F23] pt-2 border-b border-gray-400 min-h-[32px]">
-                      {currentDoc.clientPrintedName || ' '}
-                    </div>
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[#8E9299] mb-1 uppercase tracking-wider">Signature</label>
@@ -695,18 +703,15 @@ export default function ProposalsView({
                       value={currentDoc.signatureName || ''}
                       onChange={(e) => setCurrentDoc({ ...currentDoc, signatureName: e.target.value })}
                       placeholder="Signature"
-                      className="w-full text-sm text-[#4A4D53] border border-[#E2E4E9] rounded px-3 py-2 outline-none focus:ring-2 focus:ring-[#1061E3] bg-white print:hidden"
+                      className="w-full text-sm text-[#4A4D53] border border-[#E2E4E9] rounded px-3 py-2 outline-none focus:ring-2 focus:ring-[#1061E3] bg-white"
                     />
-                    <div className="hidden print:block text-sm text-[#1C1F23] pt-2 border-b border-gray-400 min-h-[32px]">
-                      {currentDoc.signatureName || ' '}
-                    </div>
                   </div>
                 </div>
               </div>
             </div>
           </div>
           {isWebsiteProposal && (
-            <aside aria-labelledby="proposal-add-ons-heading" className="order-first w-full max-w-4xl shrink-0 rounded-lg border border-[#E2E4E9] bg-white p-4 shadow-sm @min-[50rem]:sticky @min-[50rem]:top-0 @min-[50rem]:order-none @min-[50rem]:w-64 print:hidden">
+            <aside aria-labelledby="proposal-add-ons-heading" className="order-first w-full max-w-4xl shrink-0 rounded-lg border border-[#E2E4E9] bg-white p-4 shadow-sm @min-[50rem]:sticky @min-[50rem]:top-0 @min-[50rem]:order-none @min-[50rem]:w-64">
               <h2 id="proposal-add-ons-heading" className="text-base font-semibold text-[#1C1F23]">Add-ons</h2>
               <div className="mt-3 grid gap-2 @min-[38rem]:grid-cols-2 @min-[50rem]:grid-cols-1">
                 {WEBSITE_ADD_ONS.map(addOn => (

@@ -1,10 +1,26 @@
 @import "tailwindcss";
 
+.proposal-print-root {
+  display: none;
+}
+
 @media print {
   @page {
     margin: 0.5in;
 
-    /* Keep the page numbers without Chrome's URL footer. */
+    /* Keep page numbers and remove Chrome's automatic print headers. */
+    @top-left {
+      content: '';
+    }
+
+    @top-center {
+      content: '';
+    }
+
+    @top-right {
+      content: '';
+    }
+
     @bottom-left {
       content: '';
     }
@@ -16,29 +32,179 @@
     }
   }
 
-  html, body {
+  html:has(.proposal-print-root),
+  body:has(> .proposal-print-root) {
     height: auto !important;
     overflow: visible !important;
+    margin: 0;
   }
 
-  body * {
-    visibility: hidden !important;
-  }
-
-  .proposal-print-root,
-  .proposal-print-root * {
-    visibility: visible !important;
+  /* Remove the app's viewport-sized, scrollable editor from print layout. */
+  body:has(> .proposal-print-root) > :not(.proposal-print-root) {
+    display: none !important;
   }
 
   .proposal-print-root {
-    position: absolute !important;
-    left: 0 !important;
-    top: 0 !important;
-    width: 100% !important;
-    height: auto !important;
-    min-height: auto !important;
-    margin: 0 !important;
-    overflow: visible !important;
+    display: block;
+    color: #1C1F23;
+    font: 10pt/1.25 system-ui, sans-serif;
+    overflow-wrap: anywhere;
+  }
+
+  .proposal-print-root h1 {
+    margin: 0 0 8pt;
+    font-size: 19pt;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+
+  .proposal-print-root h2,
+  .proposal-print-label {
+    color: #4A4D53;
+    font-size: 8.5pt;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+
+  .proposal-print-root h2 {
+    margin: 0 0 2pt;
+  }
+
+  .proposal-print-root p,
+  .proposal-print-root dl,
+  .proposal-print-root dd {
+    margin: 0;
+  }
+
+  .proposal-print-header {
+    padding-bottom: 6pt;
+    margin-bottom: 5pt;
+    border-bottom: 1pt solid #D1D5DB;
+    break-inside: avoid;
+  }
+
+  .proposal-print-details {
+    display: grid;
+    grid-template-columns: 1.45fr 1fr auto;
+    gap: 12pt;
+    align-items: start;
+  }
+
+  .proposal-print-dates {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 3pt 8pt;
+    align-items: baseline;
+    white-space: nowrap;
+  }
+
+  .proposal-print-items {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+  }
+
+  .proposal-print-items thead {
+    display: table-header-group;
+  }
+
+  .proposal-print-items th,
+  .proposal-print-items td {
+    padding: 3pt 4pt;
+    vertical-align: top;
+    text-align: right;
+  }
+
+  .proposal-print-items th:first-child,
+  .proposal-print-items td:first-child {
+    text-align: left;
+  }
+
+  .proposal-print-items th {
+    border-bottom: 1pt solid #1C1F23;
+    font-size: 8.5pt;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .proposal-print-items th:nth-child(2) {
+    width: 10%;
+  }
+
+  .proposal-print-items th:nth-child(3),
+  .proposal-print-items th:nth-child(4) {
+    width: 17%;
+  }
+
+  .proposal-print-items td {
+    border-bottom: 0.5pt solid #D1D5DB;
+  }
+
+  .proposal-print-items tr {
+    break-inside: avoid;
+  }
+
+  .proposal-print-text {
+    white-space: pre-wrap;
+  }
+
+  .proposal-print-description {
+    color: #4A4D53;
+    font-size: 9pt;
+  }
+
+  .proposal-print-summary {
+    display: flex;
+    align-items: flex-start;
+    gap: 16pt;
+    margin-top: 8pt;
+  }
+
+  .proposal-print-notes {
+    flex: 1;
+    min-width: 0;
+    font-size: 9.5pt;
+  }
+
+  .proposal-print-totals {
+    width: 34%;
+    flex-shrink: 0;
+    break-inside: avoid;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .proposal-print-totals > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 6pt;
+    padding: 3pt 0;
+    border-bottom: 0.5pt solid #D1D5DB;
+  }
+
+  .proposal-print-totals > div:last-child {
+    border-bottom: 1pt solid #1C1F23;
+    font-size: 12pt;
+    font-weight: 700;
+  }
+
+  .proposal-print-acceptance {
+    margin-top: 10pt;
+    padding-top: 6pt;
+    border-top: 0.5pt solid #D1D5DB;
+    break-inside: avoid;
+  }
+
+  .proposal-print-acceptance dl {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18pt;
+    margin-top: 4pt;
+  }
+
+  .proposal-print-acceptance dd {
+    min-height: 20pt;
+    padding: 3pt 0;
+    border-bottom: 0.5pt solid #6B7280;
   }
 }
 
