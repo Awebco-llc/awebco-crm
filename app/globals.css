@@ -52,10 +52,11 @@
   }
 
   .proposal-print-root h1 {
-    margin: 0 0 8pt;
+    margin: 0;
     font-size: 19pt;
     font-weight: 700;
     line-height: 1.15;
+    text-align: right;
   }
 
   .proposal-print-root h2,
@@ -81,6 +82,19 @@
     margin-bottom: 5pt;
     border-bottom: 1pt solid #D1D5DB;
     break-inside: avoid;
+  }
+
+  .proposal-print-heading {
+    display: grid;
+    grid-template-columns: 132pt minmax(0, 1fr);
+    align-items: center;
+    gap: 14pt;
+    margin-bottom: 8pt;
+  }
+
+  .proposal-print-logo {
+    width: 100%;
+    height: auto;
   }
 
   .proposal-print-details {

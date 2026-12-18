@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import type { Proposal } from './Shared';
 
 const formatCurrency = new Intl.NumberFormat('en-US', {
@@ -20,7 +21,18 @@ export default function ProposalPrintDocument({ proposal, companyName, contactNa
   return (
     <article className="proposal-print-root">
       <header className="proposal-print-header">
-        <h1>{proposal.title}</h1>
+        <div className="proposal-print-heading">
+          <Image
+            className="proposal-print-logo"
+            src="/estimate-logo.png"
+            alt="Awebco"
+            width={900}
+            height={186}
+            loading="eager"
+            unoptimized
+          />
+          <h1>{proposal.title}</h1>
+        </div>
         <div className="proposal-print-details">
           <div>
             <h2>From</h2>
