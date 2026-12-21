@@ -1291,7 +1291,7 @@ const SortableRow = React.memo(function SortableRow({
                           ? LOCAL_LISTING_SUB_ROW_STATUSES
                           : projectType === 'Social Media'
                             ? ['Not Started', 'Setup', 'In Progress', 'Awaiting Customer', 'Needs Invoiced', 'Running', 'On Hold', 'Done']
-                            : ['Not Started', 'In Progress', 'Awaiting Customer', 'Needs Invoiced', 'On Hold', 'Done', ...(projectType === 'Support Tickets' ? ['Closed'] : [])])
+                            : ['Not Started', 'In Progress', 'Awaiting Customer', 'Needs Invoiced', 'On Hold', 'Done', ...(projectType === 'Support Tickets' ? ['Closed'] : []), ...(projectType === 'Websites' ? ['Cancelled'] : [])])
                         : (statusOptions || [])
               }
               onSave={(newVal) => {
@@ -3006,7 +3006,8 @@ export default function WorkspaceProjectView({
       'S12: Final Payment',
       'S13: Launch Checklist',
       'S14: Launched',
-      'ON HOLD'
+      'ON HOLD',
+      'Cancelled'
     ];
   };
 
@@ -5771,7 +5772,7 @@ export default function WorkspaceProjectView({
                                      ? LOCAL_LISTING_SUB_ROW_STATUSES
                                      : projectType === 'Social Media'
                                        ? ['Not Started', 'Setup', 'In Progress', 'Awaiting Customer', 'Needs Invoiced', 'Running', 'On Hold', 'Done']
-                                       : ['Not Started', 'In Progress', 'Awaiting Customer', 'Needs Invoiced', 'On Hold', 'Done'])
+                                       : ['Not Started', 'In Progress', 'Awaiting Customer', 'Needs Invoiced', 'On Hold', 'Done', ...(projectType === 'Websites' ? ['Cancelled'] : [])])
                                    : statusOptions
                               ).map(opt => <option key={opt} value={opt}>{opt}</option>)}
                             </select>

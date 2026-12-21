@@ -105,7 +105,7 @@ function getStatusOptionsForWorkspace(workspace: string): string[] {
   if (workspace === 'SEO' || workspace === 'Design & Print' || workspace === 'Support Tickets') {
     return ['Not Started', 'In Progress', 'Awaiting Customer', 'Needs Invoiced', 'On Hold', 'Done', ...(workspace === 'Support Tickets' ? ['Closed'] : [])];
   }
-  return ['Not Started', 'Setup', 'In Progress', 'Awaiting Customer', 'Needs Invoiced', 'Running', 'On Hold', 'Done'];
+  return ['Not Started', 'Setup', 'In Progress', 'Awaiting Customer', 'Needs Invoiced', 'Running', 'On Hold', 'Done', ...(workspace === 'Websites' ? ['Cancelled'] : [])];
 }
 
 const WORKSPACE_SERVICES: Array<{ key: keyof Company; label: string }> = [

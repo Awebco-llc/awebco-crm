@@ -59,7 +59,7 @@ export function groupForStatus(workspace: string, status: string, current?: stri
 
 export function statusesForWorkspace(workspace: string): string[] {
   if (workspace === 'Email Marketing') return EMAIL_MARKETING_STATUSES;
-  if (workspace === 'Websites') return ['S7: Content Collection', 'S8: Design', 'S9: Design Proofing', 'S10: Development', 'S11: Development Proofing', 'S12: Final Payment', 'S13: Launch Checklist', 'S14: Launched', 'ON HOLD'];
+  if (workspace === 'Websites') return ['S7: Content Collection', 'S8: Design', 'S9: Design Proofing', 'S10: Development', 'S11: Development Proofing', 'S12: Final Payment', 'S13: Launch Checklist', 'S14: Launched', 'ON HOLD', 'Cancelled'];
   if (workspace === 'Awebco') return ['Not Started', 'Planning', 'In Progress', 'On Hold', 'Awaiting Review', 'Done'];
   const statuses = ['Not Started', 'In Progress', 'Awaiting Customer', 'Needs Invoiced', 'On Hold', 'Done'];
   if (['Google Ads', 'Social Media', 'Local Listings'].includes(workspace)) statuses.push('Setup', 'Running');
