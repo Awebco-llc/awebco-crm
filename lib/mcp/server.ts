@@ -85,7 +85,10 @@ export function createCrmServer(access: McpAccess, database = mcpDb) {
       const changes: Record<string, unknown> = { ...patch, ...ticketCompletionPatch(task, patch?.status, FieldValue.serverTimestamp()), updatedAt: FieldValue.serverTimestamp() };
       if (patch?.description !== undefined) changes.description = escapeNote(patch.description);
       if (patch?.status) {
-        const group = groupForStatus(task.workspace, patch.status, task.groupId);
+        const groups = task.workspace === 'Websites'
+          ? (await transaction.get(db.collection('groups').where('workspace', '==', 'Websites'))).docs.map(doc => ({ id: doc.id, ...doc.data() }))
+          : [];
+        const group = groupForStatus(task.workspace, patch.status, task.groupId, task.status, groups);
         if (group) changes.groupId = group;
       }
       if (note) changes.updates = FieldValue.arrayUnion({ id: operationId, author: `${access.name} (AI)`, text: escapeNote(note), timestamp: new Date().toISOString() });

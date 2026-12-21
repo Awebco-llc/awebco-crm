@@ -6,6 +6,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { createCrmServer } from '../lib/mcp/server';
 import { authenticateAgent, checkOrigin, readJson } from '../lib/mcp/access';
 import { canManageConnections, escapeNote, groupForStatus, issueToken, MAX_REQUESTS, nextBudget, patchSchema, projectRecord, tokenId } from '../lib/mcp/policy';
+import { WEBSITE_CANCELLED_GROUP, websiteCancelledGroupId } from '../lib/websiteWorkspace';
 
 test('both admin roles can manage connections; employee roles cannot', () => {
   for (const role of ['master_admin', 'admin']) assert.equal(canManageConnections(role), true);
@@ -42,6 +43,23 @@ test('forbidden fields, invalid deadlines and script notes are handled safely', 
 test('foreign browser origins and oversized bodies are rejected', async () => {
   assert.throws(() => checkOrigin(new Request('https://crm.example/api/mcp', { headers: { Origin: 'https://evil.example' } })), /Origin/);
   await assert.rejects(readJson(new Request('https://crm.example/api/mcp', { method: 'POST', body: 'a'.repeat(32001) })), /too large/);
+});
+
+test('website cancellation uses the existing Cancelled group and supports reopening', () => {
+  const groups = [
+    { id: 'active-custom', name: 'Active' },
+    { id: 'launched-custom', name: 'Completed / Launched' },
+    { id: 'cancelled-custom', name: 'CANCELLED' },
+  ];
+  assert.equal(websiteCancelledGroupId(groups), 'cancelled-custom');
+  assert.equal(groupForStatus('Websites', 'Cancelled', 'active-custom', 'S8: Design', groups), 'cancelled-custom');
+  assert.equal(groupForStatus('Websites', 'Cancelled', 'launched-custom', 'S14: Launched', groups), 'cancelled-custom');
+  assert.equal(groupForStatus('Websites', 'Cancelled'), WEBSITE_CANCELLED_GROUP.id);
+  assert.equal(groupForStatus('Websites', 'S8: Design', 'cancelled-custom', 'Cancelled', groups), 'active-custom');
+  assert.equal(groupForStatus('Websites', 'S14: Launched', 'cancelled-custom', 'Cancelled', groups), 'launched-custom');
+  assert.equal(groupForStatus('Websites', 'S8: Design', WEBSITE_CANCELLED_GROUP.id), 'group-active');
+  assert.equal(groupForStatus('Websites', 'S9: Design Proofing', 'custom', 'S8: Design', groups), undefined);
+  assert.equal(groupForStatus('SEO', 'Cancelled', 'custom'), undefined);
 });
 
 async function connect(canWrite = false, database?: Parameters<typeof createCrmServer>[1]) {

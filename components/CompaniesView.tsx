@@ -9,6 +9,7 @@ import { createCompany, updateCompany, deleteCompany, createTicket, createGroup,
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { getDb } from '@/lib/firebase';
 import { EMAIL_MARKETING_GROUPS } from '@/lib/emailMarketingWorkspace';
+import { WEBSITE_GROUPS } from '@/lib/websiteWorkspace';
 import {
   DndContext,
   closestCenter,
@@ -765,7 +766,9 @@ export default function CompaniesView({ teamMembers, companies, setCompanies, co
               targetGroupId = existingGroups[0].id;
             } else {
               // No groups exist in Firestore for this workspace. Initialize default groups.
-              const defaults = workspaceName === 'Email Marketing'
+              const defaults = workspaceName === 'Websites'
+                ? WEBSITE_GROUPS
+                : workspaceName === 'Email Marketing'
                 ? EMAIL_MARKETING_GROUPS
                 : workspaceName === 'Local Listings'
                 ? [{ id: 'group-setup', name: 'Setup' }, { id: 'group-running', name: 'Running' }]

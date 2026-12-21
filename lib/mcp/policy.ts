@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { EMAIL_MARKETING_STATUSES, emailMarketingGroupForStatus } from '../emailMarketingWorkspace';
+import { websiteCancellationGroupForStatus } from '../websiteWorkspace';
 
 export const MAX_REQUESTS = 100;
 export const MAX_WRITES = 25;
@@ -44,7 +45,11 @@ export function nextBudget(data: Record<string, unknown>, day: string, write = f
   return { day, requests: requests + 1, writes: writes + Number(write) };
 }
 
-export function groupForStatus(workspace: string, status: string, current?: string) {
+export function groupForStatus(workspace: string, status: string, current?: string, previousStatus?: string, groups: { id: string; name?: string; companyId?: string }[] = []) {
+  if (workspace === 'Websites') {
+    const group = websiteCancellationGroupForStatus(status, current, previousStatus, groups);
+    if (group) return group;
+  }
   if (workspace === 'Email Marketing') return emailMarketingGroupForStatus(status, current);
   if (workspace === 'SEO') return undefined;
   if (workspace === 'Google Ads') return status === 'Running' ? 'group-running' : 'group-active';

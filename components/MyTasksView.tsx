@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Company, Contact, TeamMember, Ticket, getStatusBadgeClasses } from './Shared';
 import { subscribeAllTickets, subscribeAllGroups, updateTicket } from '@/lib/crmStore';
 import { EMAIL_MARKETING_STATUSES, emailMarketingGroupForStatus } from '@/lib/emailMarketingWorkspace';
+import { websiteCancellationGroupForStatus } from '@/lib/websiteWorkspace';
 
 import { ChevronUp, ChevronDown, ChevronsUpDown, Calendar, List, Clock, AlertCircle } from 'lucide-react';
 
@@ -67,7 +68,11 @@ function getDeadlineCategory(deadlineStr?: string): string {
   return 'Later';
 }
 
-function getGroupIdForStatus(status: string, workspace: string, currentGroupId?: string): string | undefined {
+function getGroupIdForStatus(status: string, workspace: string, currentGroupId?: string, previousStatus?: string, groups: any[] = []): string | undefined {
+  if (workspace === 'Websites') {
+    const groupId = websiteCancellationGroupForStatus(status, currentGroupId, previousStatus, groups.filter(group => group.workspace === workspace));
+    if (groupId) return groupId;
+  }
   if (workspace === 'Email Marketing') return emailMarketingGroupForStatus(status, currentGroupId);
   if (workspace === 'SEO') return undefined;
   
@@ -644,7 +649,7 @@ export default function MyTasksView({
                                       onChange={async (e) => {
                                         e.stopPropagation();
                                         const newStatus = e.target.value;
-                                        const targetGroupId = getGroupIdForStatus(newStatus, ticket.workspace, ticket.groupId);
+                                        const targetGroupId = getGroupIdForStatus(newStatus, ticket.workspace, ticket.groupId, ticket.status, allGroups);
                                         const patch: any = { status: newStatus };
                                         if (targetGroupId) {
                                           patch.groupId = targetGroupId;
@@ -765,7 +770,7 @@ export default function MyTasksView({
                             value={ticket.status || 'Not Started'}
                             onChange={async (e) => {
                               const newStatus = e.target.value;
-                              const targetGroupId = getGroupIdForStatus(newStatus, ticket.workspace, ticket.groupId);
+                              const targetGroupId = getGroupIdForStatus(newStatus, ticket.workspace, ticket.groupId, ticket.status, allGroups);
                               const patch: any = { status: newStatus };
                               if (targetGroupId) {
                                 patch.groupId = targetGroupId;

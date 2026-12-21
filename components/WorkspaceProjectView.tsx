@@ -3,6 +3,7 @@ import { referenceForTicket, supportTitle } from '@/lib/ticketIdentity';
 
 import { listingHandoff } from '@/lib/listingHandoff';
 import { EMAIL_MARKETING_GROUPS, EMAIL_MARKETING_STATUSES, emailMarketingGroupForStatus } from '@/lib/emailMarketingWorkspace';
+import { findWebsiteCancelledGroup, WEBSITE_CANCELLED_GROUP, WEBSITE_GROUPS, websiteCancelledGroupId, websiteCancellationGroupForStatus } from '@/lib/websiteWorkspace';
 import { SupportConversation, SupportConversationPanel } from './SupportConversation';
 import { PortalSeoVisibility } from './PortalSeoVisibility';
 
@@ -31,7 +32,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { TeamMember, EditableStatus, EditablePriority, AssigneeDropdown, Company, Toggle, Ticket, EditableDeadline } from '@/components/Shared';
-import { subscribeTickets, createTicket, updateTicket, deleteTicketUpdate, deleteTicket, subscribeGroups, updateGroup, createGroup, deleteGroup, subscribeBillableHours, createBillableHour, createGroupWithId, createMessage } from '@/lib/crmStore';
+import { subscribeTickets, createTicket, updateTicket, deleteTicketUpdate, deleteTicket, subscribeGroups, updateGroup, createGroup, deleteGroup, subscribeBillableHours, createBillableHour, createGroupWithId, createMessage, ensureWebsiteCancelledGroup, movePreviouslyCancelledWebsite } from '@/lib/crmStore';
 import TicketImportModal from './TicketImportModal';
 import RichTextEditor from './RichTextEditor';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
@@ -2418,6 +2419,7 @@ export default function WorkspaceProjectView({
   }, [rawGroups, companies, flagKey]);
   const [isGroupsLoaded, setIsGroupsLoaded] = useState(false);
   const [isDefaultGroups, setIsDefaultGroups] = useState(true);
+  const [websiteGroupsConfirmed, setWebsiteGroupsConfirmed] = useState(false);
   const [collapsedGroupIds, setCollapsedGroupIds] = useState<Set<string>>(new Set());
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [deletedIds, setDeletedIds] = useState<Set<string>>(new Set());
@@ -2902,6 +2904,10 @@ export default function WorkspaceProjectView({
   const getRowGroupId = (row: any) => {
     let gid = row.groupId;
 
+    if (projectType === 'Websites' && row.status === 'Cancelled') {
+      return websiteCancelledGroupId(groups);
+    }
+
     // If the group ID exists in our groups list, use it
     if (gid && groups.some((g: any) => g.id === gid)) {
       return gid;
@@ -3039,12 +3045,16 @@ export default function WorkspaceProjectView({
 
   React.useEffect(() => {
     setCollapsedGroupIds(new Set());
-    const unsub = subscribeGroups(projectType, (fetchedGroups) => {
+    setWebsiteGroupsConfirmed(false);
+    const unsub = subscribeGroups(projectType, (fetchedGroups, fromCache) => {
       setIsGroupsLoaded(true);
+      setWebsiteGroupsConfirmed(projectType === 'Websites' && !fromCache && (fetchedGroups.length === 0 || !!findWebsiteCancelledGroup(fetchedGroups)));
       if (fetchedGroups.length === 0) {
         setIsDefaultGroups(true);
         // Just show the UI defaults for now
-        const defaults = projectType === 'Email Marketing'
+        const defaults = projectType === 'Websites'
+          ? WEBSITE_GROUPS
+          : projectType === 'Email Marketing'
           ? EMAIL_MARKETING_GROUPS
           : projectType === 'Local Listings'
           ? [{ name: 'Setup', id: 'group-setup' }, { name: 'Running', id: 'group-running' }]
@@ -3059,12 +3069,23 @@ export default function WorkspaceProjectView({
         setRawGroups(defaults);
       } else {
         setIsDefaultGroups(false);
-        setRawGroups(fetchedGroups);
+        if (projectType === 'Websites' && !findWebsiteCancelledGroup(fetchedGroups)) {
+          const order = Math.max(...fetchedGroups.map(group => Number(group.order) || 0)) + 1;
+          setRawGroups([...fetchedGroups, { ...WEBSITE_CANCELLED_GROUP, order }]);
+          if (!fromCache) {
+            ensureWebsiteCancelledGroup(order).catch(err => console.error('Failed to create Cancelled group:', err));
+          }
+        } else {
+          setRawGroups(fetchedGroups);
+        }
       }
     }, (err: any) => {
       console.error('Group subscription error:', err);
+      setWebsiteGroupsConfirmed(false);
       // Fallback to defaults on error
-      const defaults = projectType === 'Email Marketing'
+      const defaults = projectType === 'Websites'
+        ? WEBSITE_GROUPS
+        : projectType === 'Email Marketing'
         ? EMAIL_MARKETING_GROUPS
         : [{ id: 'group-active', name: 'Active' }, { id: 'group-completed', name: 'Completed' }];
       setRawGroups(defaults);
@@ -3073,6 +3094,17 @@ export default function WorkspaceProjectView({
     });
     return () => unsub();
   }, [projectType]);
+
+  React.useEffect(() => {
+    if (projectType !== 'Websites' || !websiteGroupsConfirmed) return;
+    const group = findWebsiteCancelledGroup(rawGroups);
+    if (!group) return;
+    for (const ticket of rawTickets) {
+      if (ticket.status === 'Cancelled' && ticket.groupId !== group.id) {
+        movePreviouslyCancelledWebsite(ticket.id, group.id).catch(err => console.error('Failed to move cancelled website:', err));
+      }
+    }
+  }, [projectType, websiteGroupsConfirmed, rawGroups, rawTickets]);
 
   const handleMoveSubtask = useCallback(async (subtaskId: string, direction: 'up' | 'down') => {
     const subtask = rawTickets.find(t => t.id === subtaskId);
@@ -3181,8 +3213,13 @@ export default function WorkspaceProjectView({
         const status = updatedPatch.status;
         const row = data.find(r => r.id === id);
         const currentGroupId = row ? (row.groupId || getRowGroupId(row)) : 'group-active';
+        const websiteGroupId = projectType === 'Websites'
+          ? websiteCancellationGroupForStatus(status, currentGroupId, row?.status, groups)
+          : undefined;
 
-        if (projectType === 'Email Marketing') {
+        if (websiteGroupId) {
+          updatedPatch.groupId = websiteGroupId;
+        } else if (projectType === 'Email Marketing') {
           updatedPatch.groupId = emailMarketingGroupForStatus(status, currentGroupId);
         } else if (projectType === 'Google Ads') {
           updatedPatch.groupId = status === 'Running' ? 'group-running' : 'group-active';

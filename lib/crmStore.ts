@@ -1,4 +1,5 @@
 import { needsTicketReference, ticketCompletionPatch } from './ticketIdentity';
+import { WEBSITE_CANCELLED_GROUP } from './websiteWorkspace';
 import {
   addDoc,
   arrayRemove,
@@ -446,13 +447,13 @@ export async function deleteTicket(id: string): Promise<void> {
 }
 
 // Groups
-export function subscribeGroups(workspace: string, onUpdate: (groups: any[]) => void, onError?: (err: any) => void) {
+export function subscribeGroups(workspace: string, onUpdate: (groups: any[], fromCache: boolean) => void, onError?: (err: any) => void) {
   const q = query(
     collection(getDb(), 'groups'),
     where('workspace', '==', workspace)
   );
 
-  return onSnapshot(q, (snapshot) => {
+  return onSnapshot(q, { includeMetadataChanges: workspace === 'Websites' }, (snapshot) => {
     const groups = snapshot.docs.map(doc => ({
       id: doc.id,
       ...doc.data()
@@ -461,7 +462,7 @@ export function subscribeGroups(workspace: string, onUpdate: (groups: any[]) => 
     // Sort in memory to avoid requiring a composite index
     groups.sort((a, b) => (a.order || 0) - (b.order || 0));
     
-    onUpdate(groups);
+    onUpdate(groups, snapshot.metadata.fromCache);
   }, (err) => onError?.(err));
 }
 
@@ -498,6 +499,28 @@ export async function createGroupWithId(groupId: string, group: any) {
     ...group,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp()
+  });
+}
+
+export async function ensureWebsiteCancelledGroup(order: number) {
+  const db = getDb();
+  const groupRef = doc(db, 'groups', WEBSITE_CANCELLED_GROUP.id);
+  await runTransaction(db, async tx => {
+    const group = await tx.get(groupRef);
+    if (!group.exists()) {
+      tx.set(groupRef, { name: WEBSITE_CANCELLED_GROUP.name, workspace: 'Websites', order, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    }
+  });
+}
+
+export async function movePreviouslyCancelledWebsite(id: string, groupId: string) {
+  const db = getDb();
+  const ticketRef = doc(db, 'tickets', id);
+  await runTransaction(db, async tx => {
+    const ticket = (await tx.get(ticketRef)).data();
+    if (ticket?.workspace === 'Websites' && ticket.status === 'Cancelled' && ticket.groupId !== groupId) {
+      tx.update(ticketRef, { groupId, updatedAt: serverTimestamp() });
+    }
   });
 }
 
