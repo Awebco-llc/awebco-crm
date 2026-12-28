@@ -3760,6 +3760,7 @@ export default function WorkspaceProjectView({
           isManual: true,
         };
         await createTicket(newSubRow);
+        setExpandedIds(prev => prev.has(targetParentId) ? prev : new Set(prev).add(targetParentId));
       }
     } catch (err) {
       console.error('Failed to paste as subtasks', err);
@@ -4917,6 +4918,17 @@ export default function WorkspaceProjectView({
         >
           {contextMenu.isSubRow && (
             <>
+              <button
+                onClick={() => {
+                  const subtask = dataRef.current.find(row => row.id === contextMenu.rowId);
+                  if (subtask) setCopiedTickets([subtask]);
+                  setContextMenu(null);
+                }}
+                className="w-full text-left px-4 py-2 text-sm text-[#1C1F23] hover:bg-gray-50 flex items-center gap-2"
+              >
+                <Copy className="w-4 h-4 text-[#8E9299]" />
+                Copy Subtask
+              </button>
               <button 
                 onClick={async () => {
                   await handleUpdateRow(contextMenu.rowId, { parentId: null });
@@ -4933,8 +4945,8 @@ export default function WorkspaceProjectView({
           {!contextMenu.isSubRow && copiedTickets.length > 0 && (
             <>
               <button
-                onClick={async () => {
-                  await handlePasteAsSubtasks(contextMenu.rowId);
+                onClick={() => {
+                  void handlePasteAsSubtasks(contextMenu.rowId);
                   setContextMenu(null);
                 }}
                 className="w-full text-left px-4 py-2 text-sm text-[#10B981] hover:bg-green-50/60 flex items-center gap-2 font-medium"
