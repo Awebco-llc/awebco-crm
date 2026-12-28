@@ -1,3 +1,4 @@
+import { readServicePlans } from './portalServicePlans';
 import { ensureSupportNumber } from './supportNumbers';
 import { getAuth } from "firebase-admin/auth";
 import { getApp } from "firebase-admin/app";
@@ -180,6 +181,11 @@ export function createSupportHandlers(
         supportProfileInput.parse(body.payload),
       );
       return { saved: true };
+    }),
+    servicePlans: route("portal", async (r, service) => {
+      const body = await supportBody(r);
+      if (body.files.length) throw new SupportError(400, "Unexpected attachment.");
+      return readServicePlans(service.db, body.payload);
     }),
     companies: route("portal", async (_r, service) => service.companies()),
     list: route("portal", async (_r, service, p) =>
