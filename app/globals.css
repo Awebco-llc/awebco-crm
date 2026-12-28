@@ -78,7 +78,7 @@
   }
 
   .proposal-print-header {
-    padding-bottom: 6pt;
+    padding-bottom: 10pt;
     margin-bottom: 5pt;
     border-bottom: 1pt solid #D1D5DB;
     break-inside: avoid;
@@ -211,8 +211,12 @@
   .proposal-print-acceptance dl {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 18pt;
-    margin-top: 4pt;
+    gap: 12pt 18pt;
+    margin-top: 9pt;
+  }
+
+  .proposal-print-acceptance dl > div:nth-child(5) {
+    grid-column: span 2;
   }
 
   .proposal-print-acceptance dd {

@@ -310,7 +310,7 @@ export default function ProposalsView({
       status: 'Draft',
       clientPrintedName: '',
       signatureName: '',
-      signatureDate: new Date().toISOString().split('T')[0],
+      signatureDate: '',
     });
     setActiveView('edit');
   };
@@ -453,7 +453,6 @@ export default function ProposalsView({
     const availableDeals = deals.filter(deal => deal.companyId === currentDoc.companyId);
     const company = companies.find(company => company.id === currentDoc.companyId);
     const contact = contacts.find(contact => contact.id === currentDoc.contactId && contact.companyId === currentDoc.companyId);
-    const todayString = new Date().toISOString().split('T')[0];
     
     return (
       <div className="@container flex-grow flex flex-col overflow-hidden absolute inset-0 bg-gray-50 z-10">
@@ -463,7 +462,6 @@ export default function ProposalsView({
             companyName={company?.name}
             contactName={contact ? `${contact.firstName} ${contact.lastName}` : undefined}
             subtotal={subtotal}
-            signatureDate={currentDoc.signatureDate || todayString}
           />,
           document.body
         )}
@@ -699,13 +697,13 @@ export default function ProposalsView({
 
             <div className="mt-10">
               <div className="border-t border-[#E2E4E9] pt-8">
-                <h4 className="text-sm font-bold text-[#1C1F23] mb-4 uppercase tracking-wider">Accept Estimate</h4>
+                <h4 className="text-sm font-bold text-[#1C1F23] mb-4 uppercase tracking-wider">Proposal / Estimate Acceptance:</h4>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   <div>
                     <label className="block text-xs font-semibold text-[#8E9299] mb-1 uppercase tracking-wider">Today&apos;s Date</label>
                     <input
                       type="date"
-                      value={currentDoc.signatureDate || todayString}
+                      value={currentDoc.signatureDate || ''}
                       onChange={(e) => setCurrentDoc({ ...currentDoc, signatureDate: e.target.value })}
                       className="w-full max-w-[180px] text-sm text-[#4A4D53] border border-[#E2E4E9] rounded px-2 py-1 outline-none bg-white"
                     />
@@ -727,6 +725,26 @@ export default function ProposalsView({
                       value={currentDoc.signatureName || ''}
                       onChange={(e) => setCurrentDoc({ ...currentDoc, signatureName: e.target.value })}
                       placeholder="Signature"
+                      className="w-full text-sm text-[#4A4D53] border border-[#E2E4E9] rounded px-3 py-2 outline-none focus:ring-2 focus:ring-[#1061E3] bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="clientPhone" className="block text-xs font-semibold text-[#8E9299] mb-1 uppercase tracking-wider">Phone Number</label>
+                    <input
+                      type="tel" id="clientPhone"
+                      value={currentDoc.clientPhone || ''}
+                      onChange={(e) => setCurrentDoc({ ...currentDoc, clientPhone: e.target.value })}
+                      placeholder="Phone Number"
+                      className="w-full text-sm text-[#4A4D53] border border-[#E2E4E9] rounded px-3 py-2 outline-none focus:ring-2 focus:ring-[#1061E3] bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="clientEmail" className="block text-xs font-semibold text-[#8E9299] mb-1 uppercase tracking-wider">Email</label>
+                    <input
+                      type="email" id="clientEmail"
+                      value={currentDoc.clientEmail || ''}
+                      onChange={(e) => setCurrentDoc({ ...currentDoc, clientEmail: e.target.value })}
+                      placeholder="Email"
                       className="w-full text-sm text-[#4A4D53] border border-[#E2E4E9] rounded px-3 py-2 outline-none focus:ring-2 focus:ring-[#1061E3] bg-white"
                     />
                   </div>

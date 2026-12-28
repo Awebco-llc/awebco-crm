@@ -1371,7 +1371,7 @@ export default function DealsView({
                                   notes: '',
                                   clientPrintedName: '',
                                   signatureName: '',
-                                  signatureDate: today,
+                                  signatureDate: '',
                                 };
                                 
                                 setProposals(prev => [...prev, newProp]);

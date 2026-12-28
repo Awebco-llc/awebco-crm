@@ -11,12 +11,11 @@ function formatDate(date: string) {
   return new Date(`${date}T00:00:00`).toLocaleDateString('en-US');
 }
 
-export default function ProposalPrintDocument({ proposal, companyName, contactName, subtotal, signatureDate }: {
+export default function ProposalPrintDocument({ proposal, companyName, contactName, subtotal }: {
   proposal: Proposal;
   companyName?: string;
   contactName?: string;
   subtotal: number;
-  signatureDate: string;
 }) {
   return (
     <article className="proposal-print-root">
@@ -100,11 +99,11 @@ export default function ProposalPrintDocument({ proposal, companyName, contactNa
       </div>
 
       <section className="proposal-print-acceptance">
-        <h2>Accept Estimate</h2>
+        <h2>Proposal / Estimate Acceptance:</h2>
         <dl>
           <div>
             <dt className="proposal-print-label">Today&apos;s Date</dt>
-            <dd>{formatDate(signatureDate)}</dd>
+            <dd>{formatDate(proposal.signatureDate || '')}</dd>
           </div>
           <div>
             <dt className="proposal-print-label">Print Name</dt>
@@ -113,6 +112,14 @@ export default function ProposalPrintDocument({ proposal, companyName, contactNa
           <div>
             <dt className="proposal-print-label">Signature</dt>
             <dd>{proposal.signatureName}</dd>
+          </div>
+          <div>
+            <dt className="proposal-print-label">Phone Number</dt>
+            <dd>{proposal.clientPhone}</dd>
+          </div>
+          <div>
+            <dt className="proposal-print-label">Email</dt>
+            <dd>{proposal.clientEmail}</dd>
           </div>
         </dl>
       </section>

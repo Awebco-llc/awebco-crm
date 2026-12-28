@@ -109,6 +109,8 @@ export interface Proposal {
   status: 'Draft' | 'Sent' | 'Accepted' | 'Declined';
   notes: string;
   clientPrintedName?: string;
+  clientPhone?: string;
+  clientEmail?: string;
   signatureName?: string;
   signatureDate?: string;
   cardholderName?: string;
