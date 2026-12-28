@@ -78,7 +78,7 @@
   }
 
   .proposal-print-header {
-    padding-bottom: 10pt;
+    padding-bottom: 15pt;
     margin-bottom: 5pt;
     border-bottom: 1pt solid #D1D5DB;
     break-inside: avoid;
@@ -89,7 +89,7 @@
     grid-template-columns: 132pt minmax(0, 1fr);
     align-items: center;
     gap: 14pt;
-    margin-bottom: 8pt;
+    margin-bottom: 12pt;
   }
 
   .proposal-print-logo {
@@ -203,7 +203,7 @@
 
   .proposal-print-acceptance {
     margin-top: 10pt;
-    padding-top: 6pt;
+    padding-top: 10pt;
     border-top: 0.5pt solid #D1D5DB;
     break-inside: avoid;
   }
@@ -212,7 +212,7 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 12pt 18pt;
-    margin-top: 9pt;
+    margin-top: 13pt;
   }
 
   .proposal-print-acceptance dl > div:nth-child(5) {

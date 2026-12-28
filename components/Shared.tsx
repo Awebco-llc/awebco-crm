@@ -113,6 +113,7 @@ export interface Proposal {
   clientEmail?: string;
   signatureName?: string;
   signatureDate?: string;
+  signatureDateEntered?: boolean;
   cardholderName?: string;
   cardNumber?: string;
   cardExpiry?: string;

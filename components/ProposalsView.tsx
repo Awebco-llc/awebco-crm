@@ -58,6 +58,11 @@ function findCatalogProducts(products: ProductService[], name: string) {
 }
 
 function prepareProposalForEditing(proposal: Proposal): Proposal {
+  // Older proposals saved the creation date automatically, even when unsigned.
+  if (proposal.signatureDate && !proposal.signatureDateEntered && !proposal.signatureName?.trim()) {
+    proposal = { ...proposal, signatureDate: '' };
+  }
+
   const usedIds = new Set<string>();
   const items = proposal.items.map(item => {
     const id = item.id && !usedIds.has(item.id) ? item.id : crypto.randomUUID();
@@ -704,7 +709,7 @@ export default function ProposalsView({
                     <input
                       type="date"
                       value={currentDoc.signatureDate || ''}
-                      onChange={(e) => setCurrentDoc({ ...currentDoc, signatureDate: e.target.value })}
+                      onChange={(e) => setCurrentDoc({ ...currentDoc, signatureDate: e.target.value, signatureDateEntered: true })}
                       className="w-full max-w-[180px] text-sm text-[#4A4D53] border border-[#E2E4E9] rounded px-2 py-1 outline-none bg-white"
                     />
                   </div>
