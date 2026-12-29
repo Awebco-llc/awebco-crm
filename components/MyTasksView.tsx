@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Company, Contact, TeamMember, Ticket, getStatusBadgeClasses } from './Shared';
 import { subscribeAllTickets, subscribeAllGroups, updateTicket } from '@/lib/crmStore';
 import { EMAIL_MARKETING_STATUSES, emailMarketingGroupForStatus } from '@/lib/emailMarketingWorkspace';
-import { websiteCancellationGroupForStatus } from '@/lib/websiteWorkspace';
+import { WEBSITE_LAUNCH, WEBSITE_STATUSES, websiteStatus, websiteCancellationGroupForStatus } from '@/lib/websiteWorkspace';
 
 import { ChevronUp, ChevronDown, ChevronsUpDown, Calendar, List, Clock, AlertCircle } from 'lucide-react';
 
@@ -85,7 +85,7 @@ function getGroupIdForStatus(status: string, workspace: string, currentGroupId?:
   if (status === 'Needs Invoiced') {
     return 'group-needs-invoiced';
   }
-  if (status === 'S14: Launched' || status === 'Launched' || status === 'Done' || status === 'Closed') {
+  if (websiteStatus(status) === WEBSITE_LAUNCH || status === 'Launched' || status === 'Done' || status === 'Closed') {
     return 'group-completed';
   }
   
@@ -96,7 +96,10 @@ function getGroupIdForStatus(status: string, workspace: string, currentGroupId?:
   return currentGroupId;
 }
 
-function getStatusOptionsForWorkspace(workspace: string): string[] {
+function getStatusOptionsForWorkspace(workspace: string, parentId?: string, status?: string): string[] {
+  if (workspace === 'Websites' && !parentId) {
+    return status && !WEBSITE_STATUSES.includes(status) ? [...WEBSITE_STATUSES, status] : WEBSITE_STATUSES;
+  }
   if (workspace === 'Email Marketing') return EMAIL_MARKETING_STATUSES;
   if (workspace === 'Local Listings') {
     return ['Not Started', 'Setup', 'In Progress', 'Awaiting Customer', 'Needs Invoiced', 'Running', 'On Hold', 'Done', 'Down'];
@@ -147,6 +150,7 @@ function isCompletedStatus(status?: string) {
     s === 'closed' || 
     s === 'cancelled' ||
     s === 'completed / launched' || 
+    websiteStatus(status) === WEBSITE_LAUNCH ||
     s === 'launched' ||
     s === 'running' ||
     s === 'live'
@@ -329,7 +333,9 @@ export default function MyTasksView({
       }
 
       return true;
-    });
+    }).map(ticket => ticket.workspace === 'Websites' && ticket.status
+      ? { ...ticket, status: websiteStatus(ticket.status) }
+      : ticket);
   }, [tickets, currentUserId, companies, allGroups, WORKSPACE_FLAG_MAP]);
 
 
@@ -662,7 +668,7 @@ export default function MyTasksView({
                                       }}
                                       className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#1061E3] transition-shadow ${getStatusBadgeClasses(ticket.status || 'Not Started')}`}
                                     >
-                                      {getStatusOptionsForWorkspace(ticket.workspace).map(opt => (
+                                      {getStatusOptionsForWorkspace(ticket.workspace, ticket.parentId, ticket.status).map(opt => (
                                         <option key={opt} value={opt} className="bg-white text-gray-800 normal-case">
                                           {opt}
                                         </option>
@@ -783,7 +789,7 @@ export default function MyTasksView({
                             }}
                             className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#1061E3] transition-shadow ${getStatusBadgeClasses(ticket.status || 'Not Started')}`}
                           >
-                            {getStatusOptionsForWorkspace(ticket.workspace).map(opt => (
+                            {getStatusOptionsForWorkspace(ticket.workspace, ticket.parentId, ticket.status).map(opt => (
                               <option key={opt} value={opt} className="bg-white text-gray-800 normal-case">
                                 {opt}
                               </option>

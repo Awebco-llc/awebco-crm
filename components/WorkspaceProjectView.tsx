@@ -3,7 +3,7 @@ import { referenceForTicket, supportTitle } from '@/lib/ticketIdentity';
 
 import { listingHandoff } from '@/lib/listingHandoff';
 import { EMAIL_MARKETING_GROUPS, EMAIL_MARKETING_STATUSES, emailMarketingGroupForStatus } from '@/lib/emailMarketingWorkspace';
-import { findWebsiteCancelledGroup, WEBSITE_CANCELLED_GROUP, WEBSITE_GROUPS, websiteCancelledGroupId, websiteCancellationGroupForStatus } from '@/lib/websiteWorkspace';
+import { WEBSITE_LAUNCH, WEBSITE_STATUSES, websiteStatus, websiteStepClasses, findWebsiteCancelledGroup, WEBSITE_CANCELLED_GROUP, WEBSITE_GROUPS, websiteCancelledGroupId, websiteCancellationGroupForStatus } from '@/lib/websiteWorkspace';
 import { SupportConversation, SupportConversationPanel } from './SupportConversation';
 import { PortalSeoVisibility } from './PortalSeoVisibility';
 
@@ -1304,7 +1304,7 @@ const SortableRow = React.memo(function SortableRow({
                     patch.groupId = 'group-running';
                   } else if (newVal === 'Needs Invoiced') {
                     patch.groupId = 'group-needs-invoiced';
-                  } else if (newVal === 'S14: Launched' || newVal === 'Launched' || newVal === 'Done' || newVal === 'Closed') {
+                  } else if (newVal === WEBSITE_LAUNCH || newVal === 'Launched' || newVal === 'Done' || newVal === 'Closed') {
                     patch.groupId = 'group-completed';
                   } else if (row.groupId === 'group-needs-invoiced' || row.groupId === 'group-completed' || row.groupId === 'group-running') {
                     patch.groupId = projectType === 'Local Listings' ? 'group-setup' : projectType === 'Social Media' ? 'group-smm' : 'group-active';
@@ -1981,6 +1981,9 @@ export default function WorkspaceProjectView({
   const [searchQuery, setSearchQuery] = useState('');
   const [subtaskFilters, setSubtaskFilters] = useState<Record<string, string>>({});
   const [subtaskSorts, setSubtaskSorts] = useState<Record<string, string>>({}); // 'none' | 'asc' | 'desc'
+  const defaultWidths = useMemo(() => projectType === 'Websites'
+    ? { ...DEFAULT_WIDTHS, status: 230 }
+    : DEFAULT_WIDTHS, [projectType]);
   const [columnWidths, setColumnWidths] = useState<Record<string, number>>(() => {
     if (typeof window !== 'undefined') {
       const storageKey = `awebco_workspace_col_widths_${projectType.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase()}`;
@@ -1993,7 +1996,7 @@ export default function WorkspaceProjectView({
         }
       }
     }
-    return DEFAULT_WIDTHS;
+    return defaultWidths;
   });
 
   const [resizing, setResizing] = useState<{ colId: string; startWidth: number; startX: number } | null>(null);
@@ -2006,12 +2009,12 @@ export default function WorkspaceProjectView({
         setColumnWidths(JSON.parse(saved));
       } catch (e) {
         console.error(e);
-        setColumnWidths(DEFAULT_WIDTHS);
+        setColumnWidths(defaultWidths);
       }
     } else {
-      setColumnWidths(DEFAULT_WIDTHS);
+      setColumnWidths(defaultWidths);
     }
-  }, [projectType]);
+  }, [projectType, defaultWidths]);
 
   useEffect(() => {
     if (!resizing) return;
@@ -2376,8 +2379,8 @@ export default function WorkspaceProjectView({
       if (colId === 'status') {
         const statusA = (a.status || '').trim().toLowerCase();
         const statusB = (b.status || '').trim().toLowerCase();
-        const completedA = ['done', 'closed', 'running', 'live', 'launched', 's14: launched'].includes(statusA);
-        const completedB = ['done', 'closed', 'running', 'live', 'launched', 's14: launched'].includes(statusB);
+        const completedA = ['done', 'closed', 'running', 'live', 'launched', WEBSITE_LAUNCH.toLowerCase()].includes(statusA);
+        const completedB = ['done', 'closed', 'running', 'live', 'launched', WEBSITE_LAUNCH.toLowerCase()].includes(statusB);
         if (completedA !== completedB) {
           if (sortConfig.direction === 'asc') {
             return completedA ? 1 : -1;
@@ -2385,7 +2388,9 @@ export default function WorkspaceProjectView({
             return completedA ? -1 : 1;
           }
         }
-        const cmp = statusA.localeCompare(statusB);
+        const cmp = projectType === 'Websites'
+          ? statusA.localeCompare(statusB, 'en', { numeric: true })
+          : statusA.localeCompare(statusB);
         return sortConfig.direction === 'asc' ? cmp : -cmp;
       }
 
@@ -2403,7 +2408,7 @@ export default function WorkspaceProjectView({
       const cmp = aVal.toLowerCase().localeCompare(bVal.toLowerCase());
       return sortConfig.direction === 'asc' ? cmp : -cmp;
     });
-  }, [rawTickets, rawGroups, companies, flagKey, sortConfig, teamMembers, searchQuery, columns]);
+  }, [rawTickets, rawGroups, companies, flagKey, sortConfig, teamMembers, searchQuery, columns, projectType]);
 
   const groups = React.useMemo(() => {
 
@@ -2475,8 +2480,8 @@ export default function WorkspaceProjectView({
       subRows = [...subRows].sort((a, b) => {
         const statusA = (a.status || '').trim().toLowerCase();
         const statusB = (b.status || '').trim().toLowerCase();
-        const completedA = ['done', 'closed', 'running', 'live', 'launched', 's14: launched'].includes(statusA);
-        const completedB = ['done', 'closed', 'running', 'live', 'launched', 's14: launched'].includes(statusB);
+        const completedA = ['done', 'closed', 'running', 'live', 'launched', WEBSITE_LAUNCH.toLowerCase()].includes(statusA);
+        const completedB = ['done', 'closed', 'running', 'live', 'launched', WEBSITE_LAUNCH.toLowerCase()].includes(statusB);
         if (completedA !== completedB) {
           if (sortVal === 'asc') {
             return completedA ? 1 : -1;
@@ -2484,7 +2489,9 @@ export default function WorkspaceProjectView({
             return completedA ? -1 : 1;
           }
         }
-        const cmp = statusA.localeCompare(statusB);
+        const cmp = projectType === 'Websites'
+          ? statusA.localeCompare(statusB, 'en', { numeric: true })
+          : statusA.localeCompare(statusB);
         return sortVal === 'asc' ? cmp : -cmp;
       });
     } else {
@@ -2496,7 +2503,7 @@ export default function WorkspaceProjectView({
       });
     }
     return subRows;
-  }, [data, subtaskFilters, subtaskSorts]);
+  }, [data, subtaskFilters, subtaskSorts, projectType]);
 
   const rowMatchesStatus = useCallback((row: any) => {
     if (statusFilter === 'all') return true;
@@ -2787,7 +2794,7 @@ export default function WorkspaceProjectView({
             patch.groupId = 'group-running';
           } else if (status === 'Needs Invoiced') {
             patch.groupId = 'group-needs-invoiced';
-          } else if (status === 'S14: Launched' || status === 'Launched' || status === 'Done' || status === 'Closed') {
+          } else if (status === WEBSITE_LAUNCH || status === 'Launched' || status === 'Done' || status === 'Closed') {
             patch.groupId = 'group-completed';
           } else if (currentGroupId === 'group-needs-invoiced' || currentGroupId === 'group-completed' || currentGroupId === 'group-running') {
             patch.groupId = projectType === 'Local Listings' ? 'group-setup' : projectType === 'Social Media' ? 'group-smm' : 'group-active';
@@ -2918,7 +2925,7 @@ export default function WorkspaceProjectView({
     }
 
     // If gid is a default or status is completed, map to the completed group
-    const isCompletedStatus = projectType !== 'SEO' && (row.status === 'S14: Launched' || row.status === 'Launched' || row.status === 'Done' || row.status === 'Closed');
+    const isCompletedStatus = projectType !== 'SEO' && (row.status === WEBSITE_LAUNCH || row.status === 'Launched' || row.status === 'Done' || row.status === 'Closed');
     if (gid === 'group-completed' || isCompletedStatus) {
       const compGroup = groups.find((g: any) =>
         g.id === 'group-completed' ||
@@ -3003,18 +3010,7 @@ export default function WorkspaceProjectView({
         ...(projectType === 'Support Tickets' ? ['Closed'] : [])
       ];
     }
-    return [
-      'S7: Content Collection',
-      'S8: Design',
-      'S9: Design Proofing',
-      'S10: Development',
-      'S11: Development Proofing',
-      'S12: Final Payment',
-      'S13: Launch Checklist',
-      'S14: Launched',
-      'ON HOLD',
-      'Cancelled'
-    ];
+    return WEBSITE_STATUSES;
   };
 
   const statusOptions = getStatusOptions();
@@ -3033,7 +3029,9 @@ export default function WorkspaceProjectView({
       // Skip Firestore snapshots while a drag-write batch is in flight to avoid
       // partial/stale data stomping the optimistic local state.
       if (dragWriteInFlightRef.current) return;
-      setRawTickets(tickets);
+      setRawTickets(projectType === 'Websites'
+        ? tickets.map(ticket => ({ ...ticket, status: websiteStatus(ticket.status) }))
+        : tickets);
     }, (err: any) => {
       console.error('Subscription error:', err);
       if (err.message?.includes('index')) {
@@ -3229,7 +3227,7 @@ export default function WorkspaceProjectView({
         } else if (status === 'Needs Invoiced') {
           const invoiceGroup = groups.find((g: any) => g.id === 'group-needs-invoiced' || g.name.toLowerCase().includes('invoice'));
           updatedPatch.groupId = invoiceGroup ? invoiceGroup.id : 'group-needs-invoiced';
-        } else if (status === 'S14: Launched' || status === 'Launched' || status === 'Done' || status === 'Closed') {
+        } else if (status === WEBSITE_LAUNCH || status === 'Launched' || status === 'Done' || status === 'Closed') {
           const compGroup = groups.find((g: any) =>
             g.id === 'group-completed' ||
             g.name.toLowerCase().includes('clos') ||
@@ -5182,7 +5180,7 @@ export default function WorkspaceProjectView({
                                         patch.groupId = 'group-running';
                                       } else if (e.target.value === 'Needs Invoiced') {
                                         patch.groupId = 'group-needs-invoiced';
-                                      } else if (e.target.value === 'Done' || e.target.value === 'Launched' || e.target.value === 'S14: Launched') {
+                                      } else if (e.target.value === 'Done' || e.target.value === 'Launched' || e.target.value === WEBSITE_LAUNCH) {
                                         patch.groupId = 'group-completed';
                                       } else {
                                         patch.groupId = 'group-active';
@@ -5802,7 +5800,7 @@ export default function WorkspaceProjectView({
                                     patch.groupId = 'group-running';
                                   } else if (e.target.value === 'Needs Invoiced') {
                                     patch.groupId = 'group-needs-invoiced';
-                                  } else if (e.target.value === 'S14: Launched' || e.target.value === 'Launched' || e.target.value === 'Done') {
+                                  } else if (e.target.value === WEBSITE_LAUNCH || e.target.value === 'Launched' || e.target.value === 'Done') {
                                     patch.groupId = 'group-completed';
                                   } else if (editingRow.groupId === 'group-needs-invoiced' || editingRow.groupId === 'group-completed' || editingRow.groupId === 'group-running') {
                                     patch.groupId = projectType === 'Local Listings' ? 'group-setup' : projectType === 'Social Media' ? 'group-smm' : 'group-active';
@@ -6352,7 +6350,7 @@ export default function WorkspaceProjectView({
                             initial={{ opacity: 0, y: 10, scale: 0.95 }}
                             animate={{ opacity: 1, y: 0, scale: 1 }}
                             exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                            className="absolute bottom-full mb-2 left-0 z-50 w-48 bg-[#1C1F23] border border-white/10 rounded-xl shadow-2xl overflow-hidden py-1.5 flex flex-col gap-0.5"
+                            className="absolute bottom-full mb-2 left-0 z-50 w-60 max-h-[60vh] bg-[#1C1F23] border border-white/10 rounded-xl shadow-2xl overflow-y-auto py-1.5 flex flex-col gap-0.5"
                           >
                             <div className="px-3 py-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider border-b border-white/5 mb-1">
                               Select Group
@@ -6399,7 +6397,7 @@ export default function WorkspaceProjectView({
                             initial={{ opacity: 0, y: 10, scale: 0.95 }}
                             animate={{ opacity: 1, y: 0, scale: 1 }}
                             exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                            className="absolute bottom-full mb-2 left-0 z-50 w-48 bg-[#1C1F23] border border-white/10 rounded-xl shadow-2xl overflow-hidden py-1.5 flex flex-col gap-0.5"
+                            className="absolute bottom-full mb-2 left-0 z-50 w-60 max-h-[60vh] bg-[#1C1F23] border border-white/10 rounded-xl shadow-2xl overflow-y-auto py-1.5 flex flex-col gap-0.5"
                           >
                             <div className="px-3 py-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider border-b border-white/5 mb-1">
                               Select Status
@@ -6413,7 +6411,7 @@ export default function WorkspaceProjectView({
                                 }}
                                 className="w-full text-left px-3 py-2 text-xs font-semibold hover:bg-white/5 text-gray-200 transition-colors flex items-center justify-between"
                               >
-                                <span>{opt}</span>
+                                <span className={websiteStepClasses(opt) && `px-2 py-1 rounded-full ${websiteStepClasses(opt)}`}>{opt}</span>
                               </button>
                             ))}
                           </motion.div>
@@ -6446,7 +6444,7 @@ export default function WorkspaceProjectView({
                             initial={{ opacity: 0, y: 10, scale: 0.95 }}
                             animate={{ opacity: 1, y: 0, scale: 1 }}
                             exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                            className="absolute bottom-full mb-2 left-0 z-50 w-48 bg-[#1C1F23] border border-white/10 rounded-xl shadow-2xl overflow-hidden py-1.5 flex flex-col gap-0.5"
+                            className="absolute bottom-full mb-2 left-0 z-50 w-60 max-h-[60vh] bg-[#1C1F23] border border-white/10 rounded-xl shadow-2xl overflow-y-auto py-1.5 flex flex-col gap-0.5"
                           >
                             <div className="px-3 py-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider border-b border-white/5 mb-1">
                               Select Assignee

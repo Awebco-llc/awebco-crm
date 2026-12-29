@@ -6,7 +6,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { createCrmServer } from '../lib/mcp/server';
 import { authenticateAgent, checkOrigin, readJson } from '../lib/mcp/access';
 import { canManageConnections, escapeNote, groupForStatus, issueToken, MAX_REQUESTS, nextBudget, patchSchema, projectRecord, tokenId } from '../lib/mcp/policy';
-import { WEBSITE_CANCELLED_GROUP, websiteCancelledGroupId } from '../lib/websiteWorkspace';
+import { WEBSITE_CANCELLED_GROUP, WEBSITE_STEPS, websiteStatus, websiteStepClasses, websiteCancelledGroupId } from '../lib/websiteWorkspace';
 
 test('both admin roles can manage connections; employee roles cannot', () => {
   for (const role of ['master_admin', 'admin']) assert.equal(canManageConnections(role), true);
@@ -43,6 +43,23 @@ test('forbidden fields, invalid deadlines and script notes are handled safely', 
 test('foreign browser origins and oversized bodies are rejected', async () => {
   assert.throws(() => checkOrigin(new Request('https://crm.example/api/mcp', { headers: { Origin: 'https://evil.example' } })), /Origin/);
   await assert.rejects(readJson(new Request('https://crm.example/api/mcp', { method: 'POST', body: 'a'.repeat(32001) })), /too large/);
+});
+
+test('website steps follow the 4D sequence and preserve existing project stages', () => {
+  assert.equal(WEBSITE_STEPS.length, 13);
+  const colors = ['#4AB358', '#3F84CC', '#683B9F', '#BE2C38'];
+  WEBSITE_STEPS.forEach((status, index) => {
+    assert.ok(status.startsWith(`S${index + 1}: `));
+    assert.ok(websiteStepClasses(status).includes(colors[index < 6 ? 0 : index < 8 ? 1 : index < 10 ? 2 : 3]));
+    assert.equal(websiteStatus(status), status);
+    assert.equal(patchSchema.parse({ status }).status, status);
+  });
+  assert.equal(websiteStatus('S7: Content Collection'), 'S6: Content Collection');
+  assert.equal(websiteStatus('S8: Design'), 'S7: Website Design');
+  assert.equal(websiteStatus('S13: Launch Checklist'), 'S12: Launch Checklist');
+  assert.equal(websiteStatus('S14: Launched'), 'S13: Launch');
+  assert.equal(groupForStatus('Websites', 'S13: Launch'), 'group-completed');
+  assert.equal(groupForStatus('Websites', 'S12: Launch Checklist', 'group-completed'), 'group-active');
 });
 
 test('website cancellation uses the existing Cancelled group and supports reopening', () => {

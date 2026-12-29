@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { EMAIL_MARKETING_STATUSES, emailMarketingGroupForStatus } from '../emailMarketingWorkspace';
-import { websiteCancellationGroupForStatus } from '../websiteWorkspace';
+import { WEBSITE_LAUNCH, WEBSITE_STATUSES, websiteCancellationGroupForStatus } from '../websiteWorkspace';
 
 export const MAX_REQUESTS = 100;
 export const MAX_WRITES = 25;
@@ -12,7 +12,7 @@ export const workspaces = ['Awebco', 'Websites', 'Design & Print', 'Google Ads',
 export const idSchema = z.string().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/);
 export const workspaceSchema = z.enum(workspaces);
 export const patchSchema = z.object({
-  status: z.enum(['Not Started', 'Setup', 'Planning', 'In Progress', 'Scheduled', 'Awaiting Customer', 'Awaiting Review', 'Needs Invoiced', 'Running', 'Complete', 'Cancelled', 'On Hold', 'Done', 'Closed', 'Down', 'S7: Content Collection', 'S8: Design', 'S9: Design Proofing', 'S10: Development', 'S11: Development Proofing', 'S12: Final Payment', 'S13: Launch Checklist', 'S14: Launched', 'ON HOLD']).optional(),
+  status: z.enum(['Not Started', 'Setup', 'Planning', 'In Progress', 'Scheduled', 'Awaiting Customer', 'Awaiting Review', 'Needs Invoiced', 'Running', 'Complete', 'On Hold', 'Done', 'Closed', 'Down', ...WEBSITE_STATUSES]).optional(),
   deadline: z.string().refine(value => value === '' || (/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value), 'Use a valid YYYY-MM-DD date or an empty string').optional(),
   priority: z.enum(['', 'Low', 'Medium', 'High', 'Urgent']).optional(),
   description: z.string().max(8000).optional(),
@@ -55,7 +55,7 @@ export function groupForStatus(workspace: string, status: string, current?: stri
   if (workspace === 'Google Ads') return status === 'Running' ? 'group-running' : 'group-active';
   if (status === 'Running') return 'group-running';
   if (status === 'Needs Invoiced') return 'group-needs-invoiced';
-  if (['S14: Launched', 'Launched', 'Done', 'Closed'].includes(status)) return 'group-completed';
+  if ([WEBSITE_LAUNCH, 'S14: Launched', 'Launched', 'Done', 'Closed'].includes(status)) return 'group-completed';
   if (['group-running', 'group-needs-invoiced', 'group-completed'].includes(current || '')) {
     return workspace === 'Local Listings' ? 'group-setup' : workspace === 'Social Media' ? 'group-smm' : 'group-active';
   }
@@ -64,7 +64,7 @@ export function groupForStatus(workspace: string, status: string, current?: stri
 
 export function statusesForWorkspace(workspace: string): string[] {
   if (workspace === 'Email Marketing') return EMAIL_MARKETING_STATUSES;
-  if (workspace === 'Websites') return ['S7: Content Collection', 'S8: Design', 'S9: Design Proofing', 'S10: Development', 'S11: Development Proofing', 'S12: Final Payment', 'S13: Launch Checklist', 'S14: Launched', 'ON HOLD', 'Cancelled'];
+  if (workspace === 'Websites') return WEBSITE_STATUSES;
   if (workspace === 'Awebco') return ['Not Started', 'Planning', 'In Progress', 'On Hold', 'Awaiting Review', 'Done'];
   const statuses = ['Not Started', 'In Progress', 'Awaiting Customer', 'Needs Invoiced', 'On Hold', 'Done'];
   if (['Google Ads', 'Social Media', 'Local Listings'].includes(workspace)) statuses.push('Setup', 'Running');

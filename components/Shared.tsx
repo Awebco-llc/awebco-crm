@@ -1,3 +1,4 @@
+import { WEBSITE_STEPS, websiteStepClasses } from '@/lib/websiteWorkspace';
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import type { WebsiteAddOn } from '@/lib/websitePricing';
@@ -266,6 +267,8 @@ export function EditablePriority({ value }: { value: string }) {
 }
 
 export function getStatusBadgeClasses(value: string) {
+  const stepClasses = websiteStepClasses(value);
+  if (stepClasses) return stepClasses;
   return value === 'Client' ? 'bg-[#ECFDF3] text-[#10B981]' :
     value === 'Lead' ? 'bg-[#FFEBEB] text-[#D32F2F]' :
     value === 'Partner' ? 'bg-[#EEF2FF] text-[#4338CA]' :
@@ -285,21 +288,13 @@ export function getStatusBadgeClasses(value: string) {
                     value === 'On Hold' ? 'bg-[#FFEBEB] text-[#D32F2F]' :
                       value === 'Down' || value === 'DOWN' || value === 'Site Down' || value === '404 or Error' ? 'bg-[#FFEBEB] text-[#D32F2F]' :
                       value === 'Planning' ? 'bg-[#E3F2FD] text-[#1976D2]' :
-                        value === 'S7: Content Collection' ? 'bg-[#FFF4E5] text-[#ED6C02]' :
-                          value === 'S8: Design' ? 'bg-[#F3E8FF] text-[#9333EA]' :
-                            value === 'S9: Design Proofing' ? 'bg-[#FAE8FF] text-[#C026D3]' :
-                              value === 'S10: Development' ? 'bg-[#E0F2FE] text-[#0284C7]' :
-                                value === 'S11: Development Proofing' ? 'bg-[#CCFBF1] text-[#0D9488]' :
-                                  value === 'S12: Final Payment' ? 'bg-[#FEF9C3] text-[#CA8A04]' :
-                                    value === 'S13: Launch Checklist' ? 'bg-[#DCFCE7] text-[#16A34A]' :
-                                      value === 'S14: Launched' ? 'bg-[#ECFDF3] text-[#10B981]' :
-                                        value === 'Launched' ? 'bg-[#ECFDF3] text-[#10B981]' :
-                                          value === 'LIVE' || value === 'Live' ? 'bg-[#ECFDF3] text-[#10B981]' :
-                                            value === 'ON HOLD' ? 'bg-[#FFEBEB] text-[#D32F2F]' :
-                                              value === 'Need to Call / Email' ? 'bg-[#FFF4E5] text-[#ED6C02]' :
-                                                value === 'WON' ? 'bg-[#ECFDF3] text-[#10B981]' :
-                                                  value === 'LOST' ? 'bg-[#FFEBEB] text-[#D32F2F]' :
-                                                    'bg-gray-100 text-gray-700';
+                        value === 'Launched' ? 'bg-[#ECFDF3] text-[#10B981]' :
+                          value === 'LIVE' || value === 'Live' ? 'bg-[#ECFDF3] text-[#10B981]' :
+                            value === 'ON HOLD' ? 'bg-[#FFEBEB] text-[#D32F2F]' :
+                              value === 'Need to Call / Email' ? 'bg-[#FFF4E5] text-[#ED6C02]' :
+                                value === 'WON' ? 'bg-[#ECFDF3] text-[#10B981]' :
+                                  value === 'LOST' ? 'bg-[#FFEBEB] text-[#D32F2F]' :
+                                    'bg-gray-100 text-gray-700';
 }
 
 const DEFAULT_STATUS_OPTIONS = [
@@ -316,14 +311,7 @@ const DEFAULT_STATUS_OPTIONS = [
   'Done',
   'Down',
   'Planning',
-  'S7: Content Collection',
-  'S8: Design',
-  'S9: Design Proofing',
-  'S10: Development',
-  'S11: Development Proofing',
-  'S12: Final Payment',
-  'S13: Launch Checklist',
-  'S14: Launched',
+  ...WEBSITE_STEPS,
   'Launched',
   'ON HOLD',
   'Need to Call / Email',
