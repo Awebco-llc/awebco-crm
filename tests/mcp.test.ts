@@ -47,7 +47,7 @@ test('foreign browser origins and oversized bodies are rejected', async () => {
 
 test('website steps follow the 4D sequence and preserve existing project stages', () => {
   assert.equal(WEBSITE_STEPS.length, 13);
-  const colors = ['#4AB358', '#3F84CC', '#683B9F', '#BE2C38'];
+  const colors = ['#ECFDF3', '#E3F2FD', '#F3E8FF', '#FFEBEB'];
   WEBSITE_STEPS.forEach((status, index) => {
     assert.ok(status.startsWith(`S${index + 1}: `));
     assert.ok(websiteStepClasses(status).includes(colors[index < 6 ? 0 : index < 8 ? 1 : index < 10 ? 2 : 3]));

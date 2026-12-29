@@ -38,10 +38,10 @@ export function websiteStatus(status: string) {
 export function websiteStepClasses(status: string) {
   const step = WEBSITE_STEPS.indexOf(websiteStatus(status)) + 1;
   if (!step) return '';
-  if (step <= 6) return 'bg-[#4AB358] text-black';
-  if (step <= 8) return 'bg-[#3F84CC] text-black';
-  if (step <= 10) return 'bg-[#683B9F] text-white';
-  return 'bg-[#BE2C38] text-white';
+  if (step <= 6) return 'bg-[#ECFDF3] text-[#10B981]';
+  if (step <= 8) return 'bg-[#E3F2FD] text-[#1976D2]';
+  if (step <= 10) return 'bg-[#F3E8FF] text-[#9333EA]';
+  return 'bg-[#FFEBEB] text-[#D32F2F]';
 }
 
 export const WEBSITE_CANCELLED_GROUP = { id: 'group-websites-cancelled', name: 'Cancelled' };
