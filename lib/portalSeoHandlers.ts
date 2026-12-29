@@ -64,6 +64,18 @@ export function createSeoHandler(resolveDb = getPortalListingsFirestore) {
       if (!validDocumentId(groupId))
         return json({ error: "Invalid group." }, 400);
       const automatic = !request.nextUrl.searchParams.has("options");
+      const historyCompany = request.nextUrl.searchParams.get("historyCompany");
+      const through = request.nextUrl.searchParams.get("through");
+      if (historyCompany !== null || through !== null) {
+        if (
+          !automatic ||
+          !validDocumentId(historyCompany) ||
+          !through ||
+          !/^20\d{2}-(0[1-9]|1[0-2])$/.test(through) ||
+          request.nextUrl.searchParams.has("previews")
+        )
+          return json({ error: "Invalid history request." }, 400);
+      }
       const parsed = seoOptions.safeParse(
         JSON.parse(request.nextUrl.searchParams.get("options") ?? "{}"),
       );
@@ -107,7 +119,15 @@ export function createSeoHandler(resolveDb = getPortalListingsFirestore) {
                 )
               )[0]
             : undefined;
-          if (!seoGroupVisible(group, company?.data()?.seo)) return null;
+          // History is a separate read for a previously mapped company. Never
+          // change discovery, setup or the normal live detail endpoint.
+          if (historyCompany) {
+            if (
+              group.companyId !== historyCompany ||
+              company?.data()?.seo !== false
+            )
+              return null;
+          } else if (!seoGroupVisible(group, company?.data()?.seo)) return null;
           const tickets = await tx.get(
             db
               .collection("tickets")
@@ -140,6 +160,56 @@ export function createSeoHandler(resolveDb = getPortalListingsFirestore) {
           404,
         );
       const { items } = projection;
+      if (historyCompany && through && "setup" in projection) {
+        // automaticSeo has already applied draft, company and ancestor privacy rules.
+        // Keep only the structural path needed for Portal publication classification.
+        const parents = new Set(items.map((item) => item.parentId));
+        const byId = new Map(items.map((item) => [item.id, item]));
+        const completed = new Set<string>();
+        const ancestors = new Set<string>();
+        for (const item of items) {
+          if (
+            !item.visible ||
+            item.status !== "Done" ||
+            !item.allocatedPeriod ||
+            item.allocatedPeriod > through ||
+            (parents.has(item.id) && !item.url)
+          )
+            continue;
+          completed.add(item.id);
+          let id = item.parentId;
+          while (id && !ancestors.has(id)) {
+            ancestors.add(id);
+            id = byId.get(id)?.parentId ?? null;
+          }
+        }
+        const history = items
+          .filter((item) => completed.has(item.id) || ancestors.has(item.id))
+          .map((item) =>
+            completed.has(item.id)
+              ? item
+              : {
+                  ...item,
+                  status: "",
+                  url: null,
+                  allocatedPeriod: null,
+                  title:
+                    /^(?:20\d{2}\s+)?(?:content calendar(?:\s*[-–—]\s*(?:pages|posts))?|article calendar|blogs|blog posts|new pages)$/i.test(
+                      item.title,
+                    )
+                      ? item.title
+                      : "SEO work",
+                },
+          );
+        return json({
+          group: { id: groupId, workspace: "SEO" },
+          sourceVersion: 2,
+          publicOrigin: projection.publicOrigin,
+          items: history,
+          historyCompany,
+          through,
+        });
+      }
       const effectiveOptions =
         "options" in projection ? projection.options : options!;
       if (request.nextUrl.searchParams.get("previews") === "1") {

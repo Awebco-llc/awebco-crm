@@ -88,6 +88,7 @@ test("live API discovery filters retained groups and detail rejects before any t
   ];
   let enabled = true,
     ticketReads = 0;
+  const tickets: Record<string, unknown>[] = [];
   const masks: string[][] = [];
   const doc = (collection: string, id: string) => ({ collection, id });
   const snapshot = (id: string, data: Record<string, unknown> | undefined) => ({
@@ -129,7 +130,10 @@ test("live API discovery filters retained groups and detail rejects before any t
             return snapshot(ref.id!, group?.data);
           }
           ticketReads++;
-          return { size: 0, docs: [] };
+          return {
+            size: tickets.length,
+            docs: tickets.map((data, i) => snapshot(String(i), data)),
+          };
         },
       }),
   };
@@ -185,6 +189,47 @@ test("live API discovery filters retained groups and detail rejects before any t
       404,
     );
     assert.equal(ticketReads, before);
+    const history = (query: string) =>
+      handler(req("/api/portal/listings/seo/groups/a?" + query), {
+        params: Promise.resolve({ groupId: "a" }),
+      });
+    const params = "historyCompany=enabled&through=2026-12";
+    assert.equal(
+      (await history("historyCompany=disabled&through=2026-12")).status,
+      404,
+    );
+    assert.equal((await history(params + "&previews=1")).status, 400);
+    assert.equal((await history("historyCompany=enabled")).status, 400);
+    assert.equal(ticketReads, before);
+    const done = {
+      workspace: "SEO",
+      groupId: "a",
+      companyId: "enabled",
+      status: "Done",
+      deadline: "2026-12-01",
+      projectName: "Completed",
+    };
+    tickets.push(
+      { ...done, projectName: "Content calendar", status: "Planning" },
+      { ...done, parentId: "0" },
+      { ...done, projectName: "Secret", portalVisibility: "Hidden" },
+      { ...done, projectName: "Secret child", parentId: "2" },
+      { ...done, projectName: "Secret future", deadline: "2027-01-05" },
+      { ...done, projectName: "Secret draft", isDraft: true },
+      { ...done, projectName: "Secret plan", status: "Planning" },
+      { ...done, projectName: "Secret other", companyId: "disabled" },
+    );
+    const archived = await history(params);
+    assert.equal(archived.status, 200);
+    const body = await archived.json();
+    assert.deepEqual(
+      body.items.map((item: { title: string }) => item.title),
+      ["Content calendar", "Completed"],
+    );
+    assert.equal(body.items[0].allocatedPeriod, null);
+    assert.doesNotMatch(JSON.stringify(body), /Secret|Planning/);
+    enabled = true;
+    assert.equal((await history(params)).status, 404);
   } finally {
     if (previous === undefined) delete process.env.PORTAL_LISTINGS_API_TOKEN;
     else process.env.PORTAL_LISTINGS_API_TOKEN = previous;
